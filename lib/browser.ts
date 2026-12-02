@@ -16,13 +16,18 @@ export function errorMessage(error: unknown, fallback: string) {
 
 export async function compressImage(file: File) {
   if (file.size > 30 * 1024 * 1024) throw new Error("請選擇 30 MB 以內的圖片。");
-  if (file.type && !file.type.startsWith("image/")) throw new Error("請選擇圖片檔案。");
+  const isHeic = /\.hei[cf]$/i.test(file.name) || /^image\/hei[cf](?:-sequence)?$/i.test(file.type);
+  if (file.type && !file.type.startsWith("image/") && !isHeic) throw new Error("請選擇圖片檔案。");
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
     image.src = url;
     try { await image.decode(); }
-    catch { throw new Error("無法讀取照片，請改用 JPG、PNG 或 WebP。"); }
+    catch {
+      throw new Error(isHeic
+        ? "這個瀏覽器無法讀取 HEIC／HEIF。請先將照片轉成 JPG 或 PNG，再重新上傳。"
+        : "無法讀取照片，請改用 JPG、PNG 或 WebP。");
+    }
 
     const ratio = Math.min(1, 800 / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");

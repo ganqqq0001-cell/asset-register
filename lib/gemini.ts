@@ -1,12 +1,16 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI } from "@google/genai";
 
-export const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+export const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
 export function connectGemini() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === "YOUR_GEMINI_API_KEY") return null;
-  return new GoogleGenAI({ apiKey, httpOptions: { timeout: 24_000 } });
+  return new GoogleGenAI({
+    apiKey,
+    vertexai: false,
+    httpOptions: { apiVersion: "v1beta", timeout: 24_000 },
+  });
 }
 
 export class HttpError extends Error {
@@ -43,9 +47,56 @@ export async function getJson(request: Request, maxBytes: number): Promise<unkno
   }
 }
 
-export function apiFailure(error: unknown) {
+type ImageAnalysisStage = "查證設備與市價" | "整理辨識結果";
+
+function googleErrorDetails(error: ApiError) {
+  let message = error.message;
+  let code: string | undefined;
+  try {
+    const { error: payload } = JSON.parse(error.message) as {
+      error?: { message?: unknown; status?: unknown; details?: { reason?: unknown }[] };
+    };
+    if (typeof payload?.message === "string") message = payload.message;
+    const reason = Array.isArray(payload?.details)
+      ? payload.details.find((detail) => typeof detail?.reason === "string")?.reason
+      : undefined;
+    const status = reason ?? payload?.status;
+    if (typeof status === "string" && /^[A-Z][A-Z0-9_]{1,79}$/.test(status)) code = status;
+  } catch {
+    // Some upstream failures return text instead of a Google JSON error.
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (apiKey) message = message.replaceAll(apiKey, "[金鑰已遮蔽]");
+  return {
+    code,
+    message: message
+      .replace(/\b(?:AQ\.[\w.-]{8,}|AIza[\w-]{20,})/g, "[金鑰已遮蔽]")
+      .replace(/\bBearer\s+[^\s,;"']+/gi, "Bearer [已遮蔽]")
+      .replace(/\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b/gi, "[郵件已遮蔽]")
+      .replace(/\bprojects\/[\w.-]+/gi, "projects/[已遮蔽]")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 400),
+  };
+}
+
+export function apiFailure(error: unknown, stage?: ImageAnalysisStage) {
   if (error instanceof HttpError) {
     return Response.json({ error: error.message }, { status: error.status });
+  }
+
+  if (stage && error instanceof ApiError) {
+    const { code, message } = googleErrorDetails(error);
+    const providerStatus = error.status;
+    const label = [`HTTP ${providerStatus}`, code].filter(Boolean).join(" · ");
+    const status = providerStatus === 429 ? 429 : providerStatus === 504 ? 504 : 502;
+    return Response.json({
+      error: `Gemini「${stage}」失敗（${label}）${message ? `：${message}` : "。"}`,
+      stage,
+      providerStatus,
+      providerCode: code,
+    }, { status });
   }
 
   const status = typeof error === "object" && error !== null && "status" in error

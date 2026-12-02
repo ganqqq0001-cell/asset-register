@@ -15,9 +15,9 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase 專案 URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase Publishable 或 legacy anon key |
 | `GEMINI_API_KEY` | 伺服器端 Gemini 金鑰 |
-| `GEMINI_MODEL` | 可省略，預設為 `gemini-3.5-flash-lite` |
+| `GEMINI_MODEL` | 可省略，程式預設為 `gemini-2.5-flash`，正式部署建議指定 `gemini-3.5-flash-lite` |
 
-Google 自 2026 年 12 月 1 日起將 `gemini-2.5-flash` 的請求自動轉送到 `gemini-3.5-flash-lite`。若既有設定需保留指定名稱，可以填入 `GEMINI_MODEL=gemini-2.5-flash`，實際服務仍依 Google 的轉送規則。參考 [Gemini 更新紀錄](https://aistudio.google.com/docs/changelog#12-01-2026)及 [Gemini 定價](https://aistudio.google.com/docs/pricing)。
+Google 自 2026 年 12 月 1 日起將 `gemini-2.5-flash` 的請求自動轉送到 `gemini-3.5-flash-lite`。建議在 Vercel Production 環境將 `GEMINI_MODEL` 設為 `gemini-3.5-flash-lite` 後重新部署。此模型的 Google Search Grounding 需要已啟用帳單的 Gemini 專案。參考 [Gemini 更新紀錄](https://aistudio.google.com/docs/changelog#12-01-2026)及 [Gemini 定價](https://aistudio.google.com/docs/pricing)。
 
 ## 本機啟動
 
@@ -87,10 +87,10 @@ asset-register/
 
 | 路由 | POST 請求 | 成功回應 |
 | --- | --- | --- |
-| `/api/analyze-image` | `{ imageBase64, mimeType: "image/jpeg" }` | `{ name, model, specs, price, sources, searchSuggestions }` |
+| `/api/analyze-image` | `{ imageBase64, mimeType?: "image/jpeg" \| "image/png" }` | `{ name, model, specs, price, sources, searchSuggestions }` |
 | `/api/chat` | `{ question, history?: [{ role, text }] }` | `{ answer }` |
 
-照片 API 先以 `tools: [{ googleSearch: {} }]` 查證，接著以 JSON Schema 整理成固定欄位，並在伺服器驗證。Chat API 從 Supabase 取得設備資料與統計，瀏覽器只送問題及對話脈絡。兩支 API 的 Gemini 金鑰均留在伺服器。
+照片 API 先以 `tools: [{ googleSearch: {} }]` 查證，接著以 JSON Schema 整理成固定欄位，並在伺服器驗證。Chat API 從 Supabase 取得設備資料與統計，瀏覽器只送問題及對話脈絡。兩支 API 的 Gemini 金鑰均留在伺服器。照片辨識若遇到 Gemini 錯誤，畫面會顯示失敗階段、Gemini 的原始 HTTP 狀態與可用的錯誤代碼，並遮蔽回應中可能出現的金鑰。手機若無法讀取 HEIC 或 HEIF，頁面會提示先轉成 JPG 或 PNG。
 
 ## 內部測試權限
 

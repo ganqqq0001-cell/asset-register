@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 const inputSchema = z.object({
   imageBase64: z.string().min(8).max(1_500_000).regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/),
-  mimeType: z.literal("image/jpeg").default("image/jpeg"),
+  mimeType: z.string().trim().toLowerCase().max(40).optional(),
 });
 
 const resultSchema = z.object({
@@ -26,12 +26,21 @@ const researchInstruction = [
 ].join("\n");
 
 export async function POST(request: Request) {
+  let stage: "查證設備與市價" | "整理辨識結果" = "查證設備與市價";
   try {
     const input = inputSchema.safeParse(await getJson(request, 1_510_000));
-    if (!input.success) throw new HttpError(400, "請提供壓縮後的 JPEG Base64 圖片。");
-    const image = Buffer.from(input.data.imageBase64, "base64");
-    if (image[0] !== 0xff || image[1] !== 0xd8 || image[2] !== 0xff) {
-      throw new HttpError(400, "圖片格式無效，請重新選擇 JPEG 圖片。");
+    if (!input.success) throw new HttpError(400, "請提供壓縮後的 JPG 或 PNG Base64 圖片。");
+    const { imageBase64, mimeType: declaredType } = input.data;
+    if (declaredType && /^image\/(heic|heif)(-sequence)?$/.test(declaredType)) {
+      throw new HttpError(415, "請先將 HEIC／HEIF 轉為 JPG 或 PNG，再重新上傳。");
+    }
+
+    const image = Buffer.from(imageBase64, "base64");
+    const isJpeg = image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff;
+    const isPng = image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const mimeType = isJpeg ? "image/jpeg" : isPng ? "image/png" : null;
+    if (!mimeType || (declaredType && declaredType !== mimeType)) {
+      throw new HttpError(415, "圖片格式與檔案內容不符，或格式不支援。請重新選擇 JPG 或 PNG。");
     }
 
     const ai = connectGemini();
@@ -41,7 +50,7 @@ export async function POST(request: Request) {
       model: geminiModel,
       contents: [{ role: "user", parts: [
         { text: researchInstruction },
-        { inlineData: { data: input.data.imageBase64, mimeType: input.data.mimeType } },
+        { inlineData: { data: imageBase64, mimeType } },
       ] }],
       config: { tools: [{ googleSearch: {} }], maxOutputTokens: 3200 },
     });
@@ -54,6 +63,7 @@ export async function POST(request: Request) {
       if (!url || !/^https:\/\//i.test(url) || sources.some((source) => source.url === url)) continue;
       sources.push({ title: chunk.web?.title || "搜尋來源", url });
     }
+    stage = "整理辨識結果";
     const normalized = await ai.models.generateContent({
       model: geminiModel,
       contents: JSON.stringify({ research: research.text, hasSources: sources.length > 0 }),
@@ -77,6 +87,6 @@ export async function POST(request: Request) {
       searchSuggestions: grounding?.searchEntryPoint?.renderedContent ?? null,
     } satisfies Analysis);
   } catch (error) {
-    return apiFailure(error);
+    return apiFailure(error, stage);
   }
 }
