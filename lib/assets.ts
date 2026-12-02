@@ -1,0 +1,110 @@
+export const STATUSES = ["閒置", "使用中", "維修中"] as const;
+export const ACTIONS = ["領用", "歸還", "報修"] as const;
+
+export type Status = (typeof STATUSES)[number];
+export type Action = (typeof ACTIONS)[number];
+
+export const ACTION_STATUS: Record<Action, Status> = {
+  領用: "使用中",
+  歸還: "閒置",
+  報修: "維修中",
+};
+
+export type Asset = {
+  id: string;
+  asset_code: string;
+  name: string;
+  model: string;
+  specs: string;
+  price: number | null;
+  location: string;
+  status: Status;
+  custodian: string;
+  created_at: string;
+};
+
+export type AssetLog = {
+  id: string;
+  asset_code: string;
+  action_type: Action | "新增";
+  user_name: string;
+  note: string;
+  created_at: string;
+};
+
+export type AssetDraft = Omit<Asset, "id" | "created_at" | "price"> & {
+  price: string;
+  user_name: string;
+};
+
+export type Movement = {
+  id: string;
+  asset_code: string;
+  action_type: Action;
+  user_name: string;
+  note: string;
+};
+
+export type Analysis = {
+  name: string;
+  model: string;
+  specs: string;
+  price: number | null;
+  sources: { title: string; url: string }[];
+  searchSuggestions: string | null;
+};
+
+export type ChatTurn = { role: "user" | "assistant"; text: string };
+
+export const EMPTY_DRAFT: AssetDraft = {
+  asset_code: "", name: "", model: "", specs: "", price: "", location: "",
+  status: "閒置", custodian: "", user_name: "",
+};
+
+export function summarize(assets: Asset[]) {
+  const totals = { count: assets.length, cents: 0, unpriced: 0, 閒置: 0, 使用中: 0, 維修中: 0 };
+  for (const asset of assets) {
+    totals[asset.status]++;
+    if (asset.price === null) totals.unpriced++;
+    else totals.cents += Math.round(Number(asset.price) * 100);
+  }
+  return {
+    count: totals.count,
+    estimatedValue: totals.cents / 100,
+    unpriced: totals.unpriced,
+    閒置: totals.閒置,
+    使用中: totals.使用中,
+    維修中: totals.維修中,
+  };
+}
+
+const currency = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 2 });
+const dateTime = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+export const money = (price: number | null) => price === null ? "未估價" : `NT$ ${currency.format(price)}`;
+export const timestamp = (date: string) => dateTime.format(new Date(date));
+
+export function cleanDraft(draft: AssetDraft) {
+  const price = draft.price.trim() === "" ? null : Number(draft.price);
+  if (price !== null && (!Number.isFinite(price) || price < 0 || price > 9999999999.99)) {
+    throw new Error("預估市價須介於 NT$ 0 至 9,999,999,999.99。");
+  }
+  const clean = {
+    asset_code: draft.asset_code.trim().toUpperCase(),
+    name: draft.name.trim(),
+    model: draft.model.trim(),
+    specs: draft.specs.trim(),
+    price,
+    location: draft.location.trim(),
+    status: draft.status,
+    custodian: draft.custodian.trim(),
+    user_name: draft.user_name.trim(),
+  };
+  if (!clean.asset_code || !clean.name || !clean.user_name) {
+    throw new Error("請填寫財產編號、設備名稱與建檔人。");
+  }
+  return clean;
+}
