@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Armchair, ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Sparkles, Timer } from "lucide-react";
+import Link from "next/link";
+import { Armchair, ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Shield, Sparkles, Timer } from "lucide-react";
 import { ACTION_STATUS, cleanDraft, compareAssetCodes, money, summarize, type Asset, type AssetDraft, type AssetLog, type AssetPhotos, type Movement } from "@/lib/assets";
 import { DEMO_ASSETS, DEMO_LOGS, nextDemoAssetCode } from "@/lib/demo";
 import { connectSupabase, isConfigured, readAssets, readLogs } from "@/lib/supabase";
@@ -20,7 +21,7 @@ const tabs = [
   { id: "movement", label: "領用與異動登記", icon: ArrowLeftRight, description: "登記設備領用、歸還和報修，並查看近期異動。" },
 ] as const;
 
-export function AssetWorkspace() {
+export function AssetWorkspace({ showOwnerTools }: { showOwnerTools: boolean }) {
   const [active, setActive] = useState<(typeof tabs)[number]["id"]>("inventory");
   const [client] = useState(connectSupabase);
   const [assets, setAssets] = useState<Asset[]>(() => isConfigured ? [] : DEMO_ASSETS);
@@ -149,6 +150,9 @@ export function AssetWorkspace() {
               <Icon size={18} aria-hidden="true" /><span>{label}</span>
             </button>
           ))}
+          {showOwnerTools && <Link href="/admin" className="nav-item" prefetch={false}>
+            <Shield size={18} aria-hidden="true" /><span>帳號管理</span>
+          </Link>}
         </nav>
       </aside>
       <div className="main">

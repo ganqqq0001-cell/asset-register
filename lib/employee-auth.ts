@@ -12,6 +12,7 @@ export function employeeIdFromClaims(claims?: { is_anonymous?: boolean; app_meta
 }
 
 export function returnPath(path: unknown) {
+  if (path === "/admin") return path;
   return typeof path === "string" && /^\/assets\/[0-9a-f-]{36}(?:\/label)?$/i.test(path) ? path : "/";
 }
 

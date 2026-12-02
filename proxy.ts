@@ -5,4 +5,4 @@ export function proxy(request: NextRequest) {
   return refreshEmployee(request);
 }
 
-export const config = { matcher: ["/", "/assets/:path*"] };
+export const config = { matcher: ["/", "/assets/:path*", "/admin"] };

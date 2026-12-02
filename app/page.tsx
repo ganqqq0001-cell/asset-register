@@ -1,5 +1,6 @@
 import { AssetWorkspace } from "@/components/asset-workspace";
+import { authenticatedOwner } from "@/lib/employee-session";
 
-export default function Home() {
-  return <AssetWorkspace />;
+export default async function Home() {
+  return <AssetWorkspace showOwnerTools={await authenticatedOwner()} />;
 }

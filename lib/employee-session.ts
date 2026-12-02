@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createEmployeeServerClient, employeeIdFromClaims } from "./employee-auth";
+import { isOwner } from "./employee-admin";
 
 export async function employeeSessionClient() {
   const store = await cookies();
@@ -18,4 +19,11 @@ export async function authenticatedEmployee() {
   const { data, error } = await client.auth.getClaims();
   const id = !error && employeeIdFromClaims(data?.claims);
   return id ? { id, client } : null;
+}
+
+export async function authenticatedOwner() {
+  const client = await employeeSessionClient();
+  if (!client) return false;
+  const { data, error } = await client.auth.getUser();
+  return !error && isOwner(data?.user);
 }
