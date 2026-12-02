@@ -2,36 +2,37 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Camera, Check, ImagePlus, Sparkles, Upload, X } from "lucide-react";
-import { EMPTY_DRAFT, STATUSES, type Analysis, type AssetDraft } from "@/lib/assets";
+import { EMPTY_DRAFT, PHOTO_SLOTS, STATUSES, type Analysis, type AssetDraft, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
 import { compressImage, errorMessage, postJson } from "@/lib/browser";
 
 type Photo = Awaited<ReturnType<typeof compressImage>> & { name: string };
 
-export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, photo?: string) => Promise<void> }) {
+export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, photos: AssetPhotos) => Promise<void> }) {
   const [draft, setDraft] = useState<AssetDraft>(EMPTY_DRAFT);
-  const [photo, setPhoto] = useState<Photo>();
+  const [photos, setPhotos] = useState<Partial<Record<PhotoSlot, Photo>>>({});
+  const analysisPhoto = photos.label ?? photos.appearance;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState<"image" | "ai" | "save">();
-  const [dragging, setDragging] = useState(false);
+  const [dragging, setDragging] = useState<PhotoSlot>();
   const requestId = useRef<string | null>(null);
-  const filePicker = useRef<HTMLInputElement>(null);
-  const camera = useRef<HTMLInputElement>(null);
+  const filePicker = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
+  const camera = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
 
   function setField(key: keyof AssetDraft, value: string) {
     requestId.current = null;
     setDraft((previous) => ({ ...previous, [key]: value }));
   }
 
-  async function usePhoto(file?: File) {
+  async function usePhoto(slot: PhotoSlot, file?: File) {
     if (!file || busy) return;
     setError("");
     setSuccess("");
     setBusy("image");
     requestId.current = null;
-    setPhoto(undefined);
     try {
-      setPhoto({ ...await compressImage(file), name: file.name });
+      const result = await compressImage(file);
+      setPhotos((previous) => ({ ...previous, [slot]: { ...result, name: file.name } }));
     } catch (problem) {
       setError(errorMessage(problem, "無法讀取圖片。"));
     } finally {
@@ -40,13 +41,13 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
   }
 
   async function analyze() {
-    if (!photo || busy) return;
+    if (!analysisPhoto || busy) return;
     setError("");
     setSuccess("");
     setBusy("ai");
     try {
       const data = await postJson<Analysis>("/api/analyze-image", {
-        imageBase64: photo.dataUrl.split(",")[1],
+        imageBase64: analysisPhoto.dataUrl.split(",")[1],
         mimeType: "image/jpeg",
       });
       requestId.current = null;
@@ -71,9 +72,9 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     setBusy("save");
     requestId.current ??= crypto.randomUUID();
     try {
-      await onSave(draft, requestId.current, photo?.dataUrl);
+      await onSave(draft, requestId.current, { appearance: photos.appearance?.dataUrl, label: photos.label?.dataUrl });
       setDraft(EMPTY_DRAFT);
-      setPhoto(undefined);
+      setPhotos({});
       setSuccess("");
       requestId.current = null;
     } catch (problem) {
@@ -91,38 +92,49 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
 
   return <div className="two-columns">
     <section className="panel">
-      <div className="panel-heading"><div><h2>設備照片</h2><p>儲存建檔時，這張照片會一起顯示在物品詳細頁。</p></div></div>
+      <div className="panel-heading"><div><h2>設備照片</h2><p>兩張照片都可一起儲存。有型號標籤時會優先用它辨識。</p></div></div>
       <div className="panel-body">
-        <input ref={filePicker} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="選擇設備照片"
-          onChange={(event) => { void usePhoto(event.target.files?.[0]); event.target.value = ""; }} />
-        <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="開啟相機拍攝設備"
-          onChange={(event) => { void usePhoto(event.target.files?.[0]); event.target.value = ""; }} />
-        <div className={`dropzone ${dragging ? "dragging" : ""}`}
-          onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => { event.preventDefault(); setDragging(false); void usePhoto(event.dataTransfer.files[0]); }}>
-          {photo ? <>
-            {/* The preview is a locally generated data URL. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo.dataUrl} alt="待辨識設備照片" />
-            <p className="photo-caption" title={photo.name}>{photo.name} · {photo.width} × {photo.height} px</p>
-            <button type="button" className="icon-button remove-photo" aria-label="移除照片" disabled={Boolean(busy)}
-              onClick={() => { setPhoto(undefined); setSuccess(""); }}><X size={18} /></button>
-          </> : <>
-            <span className="upload-icon"><ImagePlus size={29} /></span>
-            <strong>{busy === "image" ? "正在壓縮照片…" : "拖曳照片到這裡"}</strong>
-            <p>最長邊自動壓縮至 800 px</p>
-          </>}
+        <div className="photo-slots">
+          {PHOTO_SLOTS.map(({ id, title }) => {
+            const photo = photos[id];
+            return <section className="photo-slot" key={id}>
+              <h3>{title}</h3>
+              <input ref={(element) => { filePicker.current[id] = element; }} type="file" accept="image/*" hidden
+                onChange={(event) => { void usePhoto(id, event.target.files?.[0]); event.target.value = ""; }} />
+              <input ref={(element) => { camera.current[id] = element; }} type="file" accept="image/*" capture="environment" hidden
+                onChange={(event) => { void usePhoto(id, event.target.files?.[0]); event.target.value = ""; }} />
+              <div className={`dropzone ${dragging === id ? "dragging" : ""}`}
+                onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(id); }}
+                onDragLeave={() => setDragging(undefined)}
+                onDrop={(event) => { event.preventDefault(); setDragging(undefined); void usePhoto(id, event.dataTransfer.files[0]); }}>
+                {photo ? <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photo.dataUrl} alt={`${title}預覽`} />
+                  <p className="photo-caption" title={photo.name}>{photo.name} · {photo.width} × {photo.height} px</p>
+                  <button type="button" className="icon-button remove-photo" aria-label={`移除${title}`} disabled={Boolean(busy)}
+                    onClick={() => {
+                      requestId.current = null;
+                      setPhotos((previous) => ({ ...previous, [id]: undefined }));
+                      setSuccess("");
+                    }}><X size={18} /></button>
+                </> : <>
+                  <span className="upload-icon"><ImagePlus size={25} /></span>
+                  <p>可拖曳照片到這裡</p>
+                </>}
+              </div>
+              <div className="form-actions">
+                <button className="btn outline" type="button" aria-label={`拍攝${title}`} disabled={Boolean(busy)} onClick={() => camera.current[id]?.click()}><Camera size={16} />拍照</button>
+                <button className="btn outline" type="button" aria-label={`上傳${title}`} disabled={Boolean(busy)} onClick={() => filePicker.current[id]?.click()}><Upload size={16} />上傳</button>
+              </div>
+            </section>;
+          })}
         </div>
-        <div className="form-actions">
-          <button className="btn outline" type="button" disabled={Boolean(busy)} onClick={() => camera.current?.click()}><Camera size={17} />拍照</button>
-          <button className="btn outline" type="button" disabled={Boolean(busy)} onClick={() => filePicker.current?.click()}><Upload size={17} />上傳圖片</button>
-          <button className="btn primary ml-auto" type="button" disabled={Boolean(busy) || !photo} onClick={() => void analyze()}>
+        <div className="form-actions justify-end">
+          <button className="btn primary" type="button" disabled={Boolean(busy) || !analysisPhoto} onClick={() => void analyze()}>
             <Sparkles size={17} />{busy === "ai" ? "辨識中…" : "開始辨識"}
           </button>
         </div>
         {success && <p className="banner success mt-4" role="status">{success}</p>}
-
       </div>
     </section>
     <section className="panel">

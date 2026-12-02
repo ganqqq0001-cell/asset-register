@@ -114,3 +114,10 @@ export function cleanDraft(draft: AssetDraft) {
   if (!user_name) throw new Error("請填寫建檔人。");
   return { ...fields, user_name };
 }
+
+export const PHOTO_SLOTS = [
+  { id: "appearance", title: "物品外觀" },
+  { id: "label", title: "型號標籤" },
+] as const;
+export type PhotoSlot = (typeof PHOTO_SLOTS)[number]["id"];
+export type AssetPhotos = Partial<Record<PhotoSlot, string>>;

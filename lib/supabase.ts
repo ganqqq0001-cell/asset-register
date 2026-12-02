@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { compareAssetCodes, type Asset, type AssetFields, type AssetLog } from "./assets";
+import { compareAssetCodes, type Asset, type AssetFields, type AssetLog, type AssetPhotos, type PhotoSlot } from "./assets";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -63,15 +63,16 @@ export async function updateAsset(client: SupabaseClient, original: Asset, field
   return data as Asset;
 }
 
-export async function readAssetPhoto(client: SupabaseClient, assetId: string): Promise<string | null> {
+export async function readAssetPhotos(client: SupabaseClient, assetId: string): Promise<AssetPhotos> {
   const { data, error } = await client.from("asset_photos")
-    .select("image_data").eq("asset_id", assetId).maybeSingle();
+    .select("image_data,label_image_data").eq("asset_id", assetId).maybeSingle();
   if (error) throw error;
-  return data?.image_data ?? null;
+  return { appearance: data?.image_data ?? undefined, label: data?.label_image_data ?? undefined };
 }
 
-export async function saveAssetPhoto(client: SupabaseClient, assetId: string, image: string) {
-  const { error } = await client.from("asset_photos")
-    .upsert({ asset_id: assetId, image_data: image }, { onConflict: "asset_id" });
+export async function saveAssetPhoto(client: SupabaseClient, assetId: string, slot: PhotoSlot, image: string) {
+  const { error } = await client.rpc("save_asset_photo_slot", {
+    p_id: assetId, p_slot: slot, p_image_data: image,
+  });
   if (error) throw new Error("照片上傳失敗，請確認網路連線後再試。");
 }

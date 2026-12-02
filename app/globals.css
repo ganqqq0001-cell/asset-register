@@ -231,3 +231,11 @@ textarea.field { resize: vertical; }
   .record-label-page .asset-label { width: 54mm; padding: 0 1mm 2mm; border: 0; border-radius: 0; }
   .record-label-page .label-code { width: 42mm; }
 }
+
+.photo-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.photo-slot { min-width: 0; }
+.photo-slot h3 { font-weight: 700; margin-bottom: 7px; }
+.photo-slot .dropzone { min-height: 155px; padding: 12px 8px; }
+@media (max-width: 540px) {
+  .photo-slots { grid-template-columns: minmax(0, 1fr); }
+}

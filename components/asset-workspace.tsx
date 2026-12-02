@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Sparkles, Timer } from "lucide-react";
-import { ACTION_STATUS, cleanDraft, compareAssetCodes, money, summarize, type Asset, type AssetDraft, type AssetLog, type Movement } from "@/lib/assets";
+import { ACTION_STATUS, cleanDraft, compareAssetCodes, money, summarize, type Asset, type AssetDraft, type AssetLog, type AssetPhotos, type Movement } from "@/lib/assets";
 import { DEMO_ASSETS, DEMO_LOGS, nextDemoAssetCode } from "@/lib/demo";
 import { connectSupabase, isConfigured, readAssets, readLogs } from "@/lib/supabase";
 import { Inventory } from "./inventory";
@@ -77,16 +77,17 @@ export function AssetWorkspace() {
     };
   }, [client, refresh]);
 
-  async function saveAsset(draft: AssetDraft, id: string, photo?: string) {
+  async function saveAsset(draft: AssetDraft, id: string, photos: AssetPhotos) {
     const clean = cleanDraft(draft);
     const { user_name, ...asset } = clean;
     let assetCode: string;
     if (client) {
-      const { data, error } = await client.rpc(photo ? "create_asset_with_photo" : "create_numbered_asset", {
+      const hasPhotos = Boolean(photos.appearance || photos.label);
+      const { data, error } = await client.rpc(hasPhotos ? "create_asset_with_photos" : "create_numbered_asset", {
         p_id: id, p_name: asset.name, p_brand: asset.brand,
         p_model: asset.model, p_specs: asset.specs, p_price: asset.price,
         p_location: asset.location, p_status: asset.status, p_custodian: asset.custodian, p_user_name: user_name,
-        ...(photo ? { p_image_data: photo } : {}),
+        ...(hasPhotos ? { p_image_data: photos.appearance ?? null, p_label_image_data: photos.label ?? null } : {}),
       });
       if (error?.code === "PGRST202") throw new Error("請先完成最新的資料庫更新再建檔。");
       if (error || typeof data !== "string") throw new Error("建檔失敗，請確認連線後再試。");
