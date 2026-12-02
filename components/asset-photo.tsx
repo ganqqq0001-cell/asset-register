@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, ZoomIn } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { compressImage, compressPhotoBatch, errorMessage } from "@/lib/browser";
 import { MAX_EXTRA_PHOTOS, PHOTO_SLOTS, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
 import { readAssetPhotos, saveAssetExtraPhotos, saveAssetPhoto } from "@/lib/supabase";
+import { PhotoViewer } from "./photo-viewer";
 
 export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; assetId: string; name: string }) {
   const input = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
@@ -18,6 +19,19 @@ export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; 
   const extra = photos?.extra ?? [];
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [viewing, setViewing] = useState<number>();
+  const gallery = [
+    ...PHOTO_SLOTS.flatMap(({ id, title }) => {
+      const src = photos?.[id];
+      return src ? [{ id, title, src }] : [];
+    }),
+    ...extra.map((src, index) => ({ id: `extra-${index}`, title: `補充照片 ${index + 1}`, src })),
+  ];
+
+  function openPhoto(id: string) {
+    const index = gallery.findIndex((item) => item.id === id);
+    if (index >= 0) setViewing(index);
+  }
 
   const refresh = useCallback(async () => {
     const generation = ++request.current;
@@ -83,8 +97,11 @@ export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; 
         {PHOTO_SLOTS.map(({ id, title }) => <section className="photo-slot" key={id}>
           <h3>{title}</h3>
           {photos?.[id] ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={photos[id]} alt={`${name}的${title}照片`} className="mx-auto max-h-[440px] max-w-full rounded-md object-contain" />
+            <button type="button" className="photo-view-trigger" aria-label={`放大${title}照片`} onClick={() => openPhoto(id)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photos[id]} alt={`${name}的${title}照片`} className="mx-auto max-h-[440px] max-w-full rounded-md object-contain" />
+              <span aria-hidden="true"><ZoomIn size={17} /></span>
+            </button>
           ) : <p className="muted">{photos ? "尚未上傳" : error ? "" : "正在讀取照片…"}</p>}
           <input ref={(element) => { input.current[id] = element; }} type="file" accept="image/*" hidden onChange={(event) => void upload(id, event)} />
           <button type="button" className="btn outline mt-2" disabled={Boolean(busy)} onClick={() => input.current[id]?.click()}>
@@ -102,8 +119,11 @@ export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; 
         </div>
         {extra.length > 0 && <ol className="photo-gallery">
           {extra.map((image, index) => <li key={index}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image} alt={`${name}的補充照片 ${index + 1}`} />
+            <button type="button" className="photo-view-trigger" aria-label={`放大補充照片 ${index + 1}`} onClick={() => openPhoto(`extra-${index}`)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image} alt={`${name}的補充照片 ${index + 1}`} />
+              <span aria-hidden="true"><ZoomIn size={17} /></span>
+            </button>
             <button type="button" className="btn outline" disabled={Boolean(busy)} aria-label={`更換補充照片 ${index + 1}`}
               onClick={() => { replacementPosition.current = index + 1; replacementPicker.current?.click(); }}>更換</button>
           </li>)}
@@ -114,5 +134,6 @@ export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; 
       </p>}
       {notice && <p role="status" className="banner success mt-4">{notice}</p>}
     </div>
+    {viewing !== undefined && <PhotoViewer photos={gallery} initialIndex={viewing} onClose={() => setViewing(undefined)} />}
   </section>;
 }
