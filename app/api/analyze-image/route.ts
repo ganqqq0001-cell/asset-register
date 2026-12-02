@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFailure, connectGemini, geminiModel, getJson, HttpError } from "@/lib/gemini";
+import { lookupAsset } from "@/lib/asset-lookup";
 import type { Analysis } from "@/lib/assets";
 
 export const runtime = "nodejs";
@@ -67,7 +68,8 @@ export async function POST(request: Request) {
     if (!Object.values(result.data).some(Boolean)) {
       throw new HttpError(422, "照片中看不出設備名稱、品牌或型號。請改拍清楚的設備或型號標籤。");
     }
-    return Response.json(result.data satisfies Analysis);
+    const lookup = await lookupAsset(ai, result.data);
+    return Response.json({ ...result.data, lookup } satisfies Analysis);
   } catch (error) {
     return apiFailure(error, "辨識照片");
   }

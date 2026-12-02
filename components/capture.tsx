@@ -2,10 +2,17 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Camera, Check, ImagePlus, Sparkles, Upload, X } from "lucide-react";
-import { EMPTY_DRAFT, MAX_EXTRA_PHOTOS, PHOTO_SLOTS, STATUSES, type Analysis, type AssetDraft, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
+import { EMPTY_DRAFT, MAX_EXTRA_PHOTOS, PHOTO_SLOTS, STATUSES, type Analysis, type AssetDraft, type AssetLookup, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
 import { compressImage, compressPhotoBatch, errorMessage, postJson } from "@/lib/browser";
 
 type Photo = Awaited<ReturnType<typeof compressImage>> & { name: string };
+
+const lookupMessages = {
+  "missing-model": "照片中未能確認品牌和完整型號，請補拍清楚的型號標籤再試。",
+  "no-sources": "這次查詢沒有找到可核對的來源。",
+  unavailable: "網路查詢暫時無法使用，仍可手動填寫規格和市價。",
+  quota: "網路查詢額度不足，仍可手動填寫規格和市價。",
+};
 
 export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, photos: AssetPhotos) => Promise<void> }) {
   const [draft, setDraft] = useState<AssetDraft>(EMPTY_DRAFT);
@@ -15,6 +22,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
   const extraPicker = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [lookup, setLookup] = useState<AssetLookup>();
   const [busy, setBusy] = useState<"image" | "ai" | "save">();
   const [dragging, setDragging] = useState<PhotoSlot>();
   const requestId = useRef<string | null>(null);
@@ -23,6 +31,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
 
   function setField(key: keyof AssetDraft, value: string) {
     requestId.current = null;
+    if (key === "brand" || key === "model") setLookup(undefined);
     setDraft((previous) => ({ ...previous, [key]: value }));
   }
 
@@ -35,6 +44,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     try {
       const result = await compressImage(file);
       setPhotos((previous) => ({ ...previous, [slot]: { ...result, name: file.name } }));
+      setLookup(undefined);
     } catch (problem) {
       setError(errorMessage(problem, "無法讀取圖片。"));
     } finally {
@@ -51,6 +61,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       const additions = await compressPhotoBatch(files, MAX_EXTRA_PHOTOS - extra.length);
       requestId.current = null;
       setExtra((previous) => [...previous, ...additions]);
+      if (!analysisImage) setLookup(undefined);
     } catch (problem) {
       setError(errorMessage(problem, "無法讀取補充照片。"));
     } finally {
@@ -62,6 +73,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     if (!analysisImage || busy) return;
     setError("");
     setSuccess("");
+    setLookup(undefined);
     setBusy("ai");
     try {
       const data = await postJson<Analysis>("/api/analyze-image", {
@@ -75,6 +87,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
         brand: data.brand,
         model: data.model,
       }));
+      setLookup(data.lookup);
       setSuccess("照片辨識完成。請核對設備資料，再自行填寫預估市價。");
     } catch (problem) {
       setError(errorMessage(problem, "圖片辨識失敗。"));
@@ -95,6 +108,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       setPhotos({});
       setExtra([]);
       setSuccess("");
+      setLookup(undefined);
       requestId.current = null;
     } catch (problem) {
       setError(errorMessage(problem, "儲存失敗。"));
@@ -135,6 +149,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
                       requestId.current = null;
                       setPhotos((previous) => ({ ...previous, [id]: undefined }));
                       setSuccess("");
+                      setLookup(undefined);
                     }}><X size={18} /></button>
                 </> : <>
                   <span className="upload-icon"><ImagePlus size={25} /></span>
@@ -163,20 +178,25 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image} alt={`補充照片 ${index + 1} 預覽`} />
               <button type="button" className="icon-button remove-photo" disabled={Boolean(busy)} aria-label={`移除補充照片 ${index + 1}`}
-                onClick={() => { requestId.current = null; setExtra((previous) => previous.filter((_, i) => i !== index)); setSuccess(""); }}><X size={17} /></button>
+                onClick={() => {
+                  requestId.current = null;
+                  setExtra((previous) => previous.filter((_, i) => i !== index));
+                  setSuccess("");
+                  if (!photos.label && !photos.appearance && index === 0) setLookup(undefined);
+                }}><X size={17} /></button>
             </li>)}
           </ol>}
         </section>
         <div className="form-actions justify-end">
           <button className="btn primary" type="button" disabled={Boolean(busy) || !analysisImage} onClick={() => void analyze()}>
-            <Sparkles size={17} />{busy === "ai" ? "辨識中…" : "開始辨識"}
+            <Sparkles size={17} />{busy === "ai" ? "辨識及查詢中…" : "開始辨識"}
           </button>
         </div>
         {success && <p className="banner success mt-4" role="status">{success}</p>}
       </div>
     </section>
     <section className="panel">
-      <div className="panel-heading"><div><h2>建檔資料</h2><p>照片辨識會分別填入設備名稱、品牌和型號，市價由你手填。</p></div></div>
+      <div className="panel-heading"><div><h2>建檔資料</h2><p>辨識出品牌和型號後，會自動查原廠規格與台灣價格。預估市價由你手填。</p></div></div>
       <form className="panel-body" onSubmit={submit}>
         <fieldset disabled={Boolean(busy)} className="form-grid">
           <label>財產編號<input className="field" value="儲存時自動配號" readOnly /></label>
@@ -194,6 +214,26 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
           {input("custodian", "保管人", 100)}
           {input("user_name", "建檔人", 100, { required: true })}
         </fieldset>
+        {lookup && <section className="banner mt-4" role="status" aria-label="網路查詢結果">
+          {lookup.status === "found" ? <>
+            <h3 className="font-semibold">網路查詢結果</h3>
+            <p className="mt-1">查詢日期 {lookup.checkedOn}</p>
+            <h4 className="mt-3 font-semibold">原廠規格</h4>
+            {lookup.specs.length ? <ul className="mt-1 space-y-2">
+              {lookup.specs.map(({ title, url, summary }) => <li className="break-words" key={url}>
+                <p>{summary}</p>
+                <a className="underline" href={url} target="_blank" rel="noopener noreferrer">{title}</a>
+              </li>)}
+            </ul> : <p className="mt-1">查無可核對的原廠規格。</p>}
+            <h4 className="mt-3 font-semibold">台灣參考價</h4>
+            {lookup.prices.length ? <ul className="mt-1 space-y-2">
+              {lookup.prices.map(({ title, url, amount, condition }) => <li className="break-words" key={`${url}-${amount}`}>
+                <p>NT$ {amount.toLocaleString("zh-TW")} · {condition === "未標示" ? "品況未標示" : condition}</p>
+                <a className="underline" href={url} target="_blank" rel="noopener noreferrer">{title}</a>
+              </li>)}
+            </ul> : <p className="mt-1">查無可核對的同型號報價。</p>}
+          </> : <p>{lookupMessages[lookup.status]}</p>}
+        </section>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions justify-end"><button className="btn primary" disabled={Boolean(busy)}><Check size={17} />{busy === "save" ? "儲存中…" : "確認建檔"}</button></div>
       </form>

@@ -49,7 +49,17 @@ export type Analysis = {
   name: string;
   brand: string;
   model: string;
+  lookup?: AssetLookup;
 };
+
+export type AssetLookup =
+  | { status: "missing-model" | "no-sources" | "unavailable" | "quota" }
+  | {
+      status: "found";
+      specs: { title: string; url: string; summary: string }[];
+      prices: { title: string; url: string; amount: number; condition: "新品" | "二手" | "未標示" }[];
+      checkedOn: string;
+    };
 
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 

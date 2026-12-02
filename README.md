@@ -16,8 +16,10 @@
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase Publishable 或 legacy anon key |
 | `GEMINI_API_KEY` | 伺服器端 Gemini 金鑰 |
 | `GEMINI_MODEL` | 可省略，預設為 `gemini-3.5-flash-lite` |
+| `TAVILY_API_KEY` | 伺服器端 Tavily 金鑰。設定後，照片辨識可查同型號的原廠規格和台灣參考價。 |
 
 免費 API 額度由 Google 依專案與模型提供。參考 [Gemini 定價](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)。
+照片辨識成功取得品牌和型號後，查詢原廠規格和台灣參考價各使用一次 Tavily 基礎搜尋。參考 [Tavily 免費額度](https://docs.tavily.com/documentation/api-credits)。
 
 ## 本機啟動
 
