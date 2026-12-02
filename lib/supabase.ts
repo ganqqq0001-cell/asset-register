@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Asset, AssetLog } from "./assets";
+import { compareAssetCodes, type Asset, type AssetLog } from "./assets";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -22,11 +22,11 @@ export async function readAssets(client: SupabaseClient) {
     const { data, error } = await query;
     if (error) throw error;
     const rows = data as Asset[];
-    assets.push(...rows);
+    assets.push(...rows.map((row) => ({ ...row, brand: row.brand ?? "" })));
     if (!rows.length) break;
     cursor = rows[rows.length - 1].id;
   }
-  return assets.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  return assets.sort(compareAssetCodes);
 }
 
 export async function readLogs(client: SupabaseClient) {

@@ -52,7 +52,8 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
       setDraft((previous) => ({
         ...previous,
         name: data.name,
-        model: [data.brand, data.model].filter(Boolean).join(" "),
+        brand: data.brand,
+        model: data.model,
       }));
       setSuccess("照片辨識完成。請核對設備資料，再自行填寫預估市價。");
     } catch (problem) {
@@ -124,12 +125,13 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
       </div>
     </section>
     <section className="panel">
-      <div className="panel-heading"><div><h2>建檔資料</h2><p>照片辨識會填入設備名稱與品牌型號，市價由你手填。</p></div></div>
+      <div className="panel-heading"><div><h2>建檔資料</h2><p>照片辨識會分別填入設備名稱、品牌和型號，市價由你手填。</p></div></div>
       <form className="panel-body" onSubmit={submit}>
         <fieldset disabled={Boolean(busy)} className="form-grid">
-          {input("asset_code", "財產編號", 80, { required: true, placeholder: "例如 EQ-2026-009" })}
+          <label>財產編號<input className="field" value="儲存時自動配號" readOnly /></label>
           {input("name", "設備名稱", 160, { required: true })}
-          {input("model", "品牌型號", 200)}
+          {input("brand", "品牌", 80)}
+          {input("model", "型號", 200)}
           <label>預估市價（NT$）<input className="field" type="number" name="price" min="0" max="9999999999.99" step="0.01"
             value={draft.price} onChange={(event) => setField("price", event.target.value)} placeholder="自行填寫，可留空" /></label>
           <label className="full">詳細規格<textarea className="field" name="specs" value={draft.specs} rows={3} maxLength={4000}

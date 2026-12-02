@@ -14,6 +14,7 @@ export type Asset = {
   id: string;
   asset_code: string;
   name: string;
+  brand: string;
   model: string;
   specs: string;
   price: number | null;
@@ -32,7 +33,7 @@ export type AssetLog = {
   created_at: string;
 };
 
-export type AssetDraft = Omit<Asset, "id" | "created_at" | "price"> & {
+export type AssetDraft = Omit<Asset, "id" | "asset_code" | "created_at" | "price"> & {
   price: string;
   user_name: string;
 };
@@ -54,9 +55,14 @@ export type Analysis = {
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 
 export const EMPTY_DRAFT: AssetDraft = {
-  asset_code: "", name: "", model: "", specs: "", price: "", location: "",
+  name: "", brand: "", model: "", specs: "", price: "", location: "",
   status: "閒置", custodian: "", user_name: "",
 };
+
+const assetCodeOrder = new Intl.Collator("zh-TW", { numeric: true });
+export function compareAssetCodes(a: Asset, b: Asset) {
+  return assetCodeOrder.compare(a.asset_code, b.asset_code) || a.asset_code.localeCompare(b.asset_code);
+}
 
 export function summarize(assets: Asset[]) {
   const totals = { count: assets.length, cents: 0, unpriced: 0, 閒置: 0, 使用中: 0, 維修中: 0 };
@@ -90,8 +96,8 @@ export function cleanDraft(draft: AssetDraft) {
     throw new Error("預估市價須介於 NT$ 0 至 9,999,999,999.99。");
   }
   const clean = {
-    asset_code: draft.asset_code.trim().toUpperCase(),
     name: draft.name.trim(),
+    brand: draft.brand.trim(),
     model: draft.model.trim(),
     specs: draft.specs.trim(),
     price,
@@ -100,8 +106,8 @@ export function cleanDraft(draft: AssetDraft) {
     custodian: draft.custodian.trim(),
     user_name: draft.user_name.trim(),
   };
-  if (!clean.asset_code || !clean.name || !clean.user_name) {
-    throw new Error("請填寫財產編號、設備名稱與建檔人。");
+  if (!clean.name || !clean.user_name) {
+    throw new Error("請填寫設備名稱與建檔人。");
   }
   return clean;
 }

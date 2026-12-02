@@ -13,7 +13,7 @@ const inputSchema = z.object({
 const resultSchema = z.object({
   name: z.string().trim().max(160),
   brand: z.string().trim().max(80),
-  model: z.string().trim().max(119),
+  model: z.string().trim().max(200),
 });
 
 const imageInstruction = [

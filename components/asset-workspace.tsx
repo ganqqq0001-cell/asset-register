@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Sparkles, Timer } from "lucide-react";
-import { ACTION_STATUS, cleanDraft, money, summarize, type Asset, type AssetDraft, type AssetLog, type Movement } from "@/lib/assets";
-import { DEMO_ASSETS, DEMO_LOGS } from "@/lib/demo";
+import { ACTION_STATUS, cleanDraft, compareAssetCodes, money, summarize, type Asset, type AssetDraft, type AssetLog, type Movement } from "@/lib/assets";
+import { DEMO_ASSETS, DEMO_LOGS, nextDemoAssetCode } from "@/lib/demo";
 import { connectSupabase, isConfigured, readAssets, readLogs } from "@/lib/supabase";
 import { Inventory } from "./inventory";
 import { Capture } from "./capture";
@@ -80,22 +80,26 @@ export function AssetWorkspace() {
   async function saveAsset(draft: AssetDraft, id: string) {
     const clean = cleanDraft(draft);
     const { user_name, ...asset } = clean;
+    let assetCode: string;
     if (client) {
-      const { error } = await client.rpc("create_asset", {
-        p_id: id, p_asset_code: asset.asset_code, p_name: asset.name,
+      const { data, error } = await client.rpc("create_numbered_asset", {
+        p_id: id, p_name: asset.name, p_brand: asset.brand,
         p_model: asset.model, p_specs: asset.specs, p_price: asset.price,
         p_location: asset.location, p_status: asset.status, p_custodian: asset.custodian, p_user_name: user_name,
       });
-      if (error?.code === "23505") throw new Error("此財產編號已存在。");
-      if (error) throw new Error("建檔失敗，請確認連線後再試。");
+      if (error?.code === "PGRST202") throw new Error("資料庫尚未啟用自動配號，請先完成資料庫更新。");
+      if (error || typeof data !== "string") throw new Error("建檔失敗，請確認連線後再試。");
+      assetCode = data;
       await refresh();
     } else {
-      if (assets.some((existing) => existing.asset_code === asset.asset_code)) throw new Error("此財產編號已存在。");
-      const created_at = new Date().toISOString();
-      setAssets((previous) => [{ ...asset, id, created_at }, ...previous]);
-      setLogs((previous) => [{ id, asset_code: asset.asset_code, action_type: "新增", user_name, note: "", created_at }, ...previous]);
+      const now = new Date();
+      assetCode = nextDemoAssetCode(assets, now);
+      const entry = { ...asset, id, asset_code: assetCode, created_at: now.toISOString() };
+      const log: AssetLog = { id, asset_code: assetCode, action_type: "新增", user_name, note: "", created_at: entry.created_at };
+      setAssets((previous) => [...previous, entry].sort(compareAssetCodes));
+      setLogs((previous) => [log, ...previous]);
     }
-    setNotice(`已新增 ${asset.asset_code}。`);
+    setNotice(`已新增 ${assetCode}。`);
     setActive("inventory");
   }
 

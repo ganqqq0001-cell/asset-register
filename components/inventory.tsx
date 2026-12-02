@@ -21,7 +21,7 @@ export function Inventory({ assets, loading, loadError }: { assets: Asset[]; loa
   const words = keyword.trim().toLocaleLowerCase("zh-TW").split(/\s+/).filter(Boolean);
   const filtered = assets.filter((asset) => {
     if (status && asset.status !== status) return false;
-    const searchable = [asset.asset_code, asset.name, asset.model, asset.specs, asset.location, asset.custodian].join(" ").toLocaleLowerCase("zh-TW");
+    const searchable = [asset.asset_code, asset.name, asset.brand, asset.model, asset.specs, asset.location, asset.custodian].join(" ").toLocaleLowerCase("zh-TW");
     return words.every((word) => searchable.includes(word));
   });
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -47,7 +47,7 @@ export function Inventory({ assets, loading, loadError }: { assets: Asset[]; loa
     <div className="panel-heading"><div><h2 id="inventory-title">設備清單</h2><p>搜尋設備、查看保管資訊，或匯出目前篩選結果。</p></div></div>
     <div className="toolbar">
       <label className="search-box"><Search size={17} /><input aria-label="搜尋設備" value={keyword}
-        placeholder="搜尋編號、設備名稱、型號或保管人"
+        placeholder="搜尋編號、設備名稱、品牌、型號或保管人"
         onChange={(event) => { setKeyword(event.target.value); setPage(1); }} /></label>
       <select className="field status-filter" aria-label="狀態篩選" value={status}
         onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
@@ -61,12 +61,12 @@ export function Inventory({ assets, loading, loadError }: { assets: Asset[]; loa
     {error && <p className="form-error px-5" role="alert">{error}</p>}
     <div className="table-scroll" tabIndex={0} role="region" aria-label="設備表格">
       <table>
-        <thead><tr><th>財產編號</th><th>設備名稱／型號</th><th>放置地點</th><th className="numeric">預估市價</th><th>目前狀態</th><th>保管人</th><th><span className="sr-only">詳細資料</span></th></tr></thead>
+        <thead><tr><th>財產編號</th><th>設備名稱</th><th>品牌</th><th>型號</th><th>放置地點</th><th className="numeric">預估市價</th><th>目前狀態</th><th>保管人</th><th><span className="sr-only">詳細資料</span></th></tr></thead>
         <tbody>
           {pageRows.map((asset, index) => <Fragment key={asset.id}>
             <tr className={index % 2 ? "striped" : ""}>
               <td><span className="asset-code">{asset.asset_code}</span></td>
-              <td><strong>{asset.name}</strong>{asset.model && <span className="table-sub">{asset.model}</span>}</td>
+              <td><strong>{asset.name}</strong></td><td>{asset.brand || "—"}</td><td>{asset.model || "—"}</td>
               <td>{asset.location || "—"}</td><td className="numeric nowrap">{money(asset.price)}</td>
               <td><StatusBadge status={asset.status} /></td><td>{asset.custodian || "—"}</td>
               <td><button className="icon-button" aria-label={`查看 ${asset.asset_code} 詳細資料`} aria-expanded={expanded === asset.id}
@@ -74,9 +74,9 @@ export function Inventory({ assets, loading, loadError }: { assets: Asset[]; loa
                 <ChevronDown size={17} className={expanded === asset.id ? "rotate-180" : ""} />
               </button></td>
             </tr>
-            {expanded === asset.id && <tr className="detail-row"><td colSpan={7}><dl><div><dt>詳細規格</dt><dd>{asset.specs || "未填寫"}</dd></div><div><dt>建檔時間</dt><dd>{timestamp(asset.created_at)}</dd></div></dl></td></tr>}
+            {expanded === asset.id && <tr className="detail-row"><td colSpan={9}><dl><div><dt>詳細規格</dt><dd>{asset.specs || "未填寫"}</dd></div><div><dt>建檔時間</dt><dd>{timestamp(asset.created_at)}</dd></div></dl></td></tr>}
           </Fragment>)}
-          {!pageRows.length && <tr><td colSpan={7}><div className="empty"><Archive size={23} /><strong>{loading ? "正在載入清冊…" : loadError ? "無法載入設備" : assets.length ? "沒有符合條件的設備" : "清冊目前沒有設備"}</strong></div></td></tr>}
+          {!pageRows.length && <tr><td colSpan={9}><div className="empty"><Archive size={23} /><strong>{loading ? "正在載入清冊…" : loadError ? "無法載入設備" : assets.length ? "沒有符合條件的設備" : "清冊目前沒有設備"}</strong></div></td></tr>}
         </tbody>
       </table>
     </div>
