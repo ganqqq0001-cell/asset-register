@@ -77,17 +77,18 @@ export function AssetWorkspace() {
     };
   }, [client, refresh]);
 
-  async function saveAsset(draft: AssetDraft, id: string) {
+  async function saveAsset(draft: AssetDraft, id: string, photo?: string) {
     const clean = cleanDraft(draft);
     const { user_name, ...asset } = clean;
     let assetCode: string;
     if (client) {
-      const { data, error } = await client.rpc("create_numbered_asset", {
+      const { data, error } = await client.rpc(photo ? "create_asset_with_photo" : "create_numbered_asset", {
         p_id: id, p_name: asset.name, p_brand: asset.brand,
         p_model: asset.model, p_specs: asset.specs, p_price: asset.price,
         p_location: asset.location, p_status: asset.status, p_custodian: asset.custodian, p_user_name: user_name,
+        ...(photo ? { p_image_data: photo } : {}),
       });
-      if (error?.code === "PGRST202") throw new Error("資料庫尚未啟用自動配號，請先完成資料庫更新。");
+      if (error?.code === "PGRST202") throw new Error("請先完成最新的資料庫更新再建檔。");
       if (error || typeof data !== "string") throw new Error("建檔失敗，請確認連線後再試。");
       assetCode = data;
       await refresh();

@@ -7,7 +7,7 @@ import { compressImage, errorMessage, postJson } from "@/lib/browser";
 
 type Photo = Awaited<ReturnType<typeof compressImage>> & { name: string };
 
-export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) => Promise<void> }) {
+export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, photo?: string) => Promise<void> }) {
   const [draft, setDraft] = useState<AssetDraft>(EMPTY_DRAFT);
   const [photo, setPhoto] = useState<Photo>();
   const [error, setError] = useState("");
@@ -28,6 +28,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
     setError("");
     setSuccess("");
     setBusy("image");
+    requestId.current = null;
     setPhoto(undefined);
     try {
       setPhoto({ ...await compressImage(file), name: file.name });
@@ -70,7 +71,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
     setBusy("save");
     requestId.current ??= crypto.randomUUID();
     try {
-      await onSave(draft, requestId.current);
+      await onSave(draft, requestId.current, photo?.dataUrl);
       setDraft(EMPTY_DRAFT);
       setPhoto(undefined);
       setSuccess("");
@@ -90,7 +91,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
 
   return <div className="two-columns">
     <section className="panel">
-      <div className="panel-heading"><div><h2>設備照片</h2><p>拍清楚設備外觀或型號標籤，辨識效果更好。</p></div></div>
+      <div className="panel-heading"><div><h2>設備照片</h2><p>儲存建檔時，這張照片會一起顯示在物品詳細頁。</p></div></div>
       <div className="panel-body">
         <input ref={filePicker} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="選擇設備照片"
           onChange={(event) => { void usePhoto(event.target.files?.[0]); event.target.value = ""; }} />

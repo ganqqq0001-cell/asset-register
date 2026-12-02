@@ -6,6 +6,7 @@ import { ArrowLeft, Pencil, Printer, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { cleanAssetFields, money, STATUSES, timestamp, type Asset, type AssetFieldDraft } from "@/lib/assets";
 import { errorMessage } from "@/lib/browser";
+import { AssetPhoto } from "./asset-photo";
 import { connectSupabase, isAssetId, readAsset, updateAsset } from "@/lib/supabase";
 
 const textFields = [
@@ -119,6 +120,7 @@ export function AssetRecord({ id, label = false }: { id: string; label?: boolean
       </div></div>
       {notice && <p className="banner success" role="status">{notice}</p>}
       {loadError && <p className="banner warning" role="status">{loadError}</p>}
+      <AssetPhoto key={asset.id} client={client} assetId={asset.id} name={asset.name} />
       <section className="panel" aria-labelledby="asset-record-heading">
         <div className="panel-heading"><h2 id="asset-record-heading">{edit ? "編輯財產資料" : "財產資料"}</h2></div>
         {edit ? <form className="panel-body" onSubmit={save}>

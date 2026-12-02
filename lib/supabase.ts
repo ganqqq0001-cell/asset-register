@@ -62,3 +62,16 @@ export async function updateAsset(client: SupabaseClient, original: Asset, field
   if (!data) throw new Error("這些欄位已被其他人更新，請取消編輯、查看最新資料後再試。");
   return data as Asset;
 }
+
+export async function readAssetPhoto(client: SupabaseClient, assetId: string): Promise<string | null> {
+  const { data, error } = await client.from("asset_photos")
+    .select("image_data").eq("asset_id", assetId).maybeSingle();
+  if (error) throw error;
+  return data?.image_data ?? null;
+}
+
+export async function saveAssetPhoto(client: SupabaseClient, assetId: string, image: string) {
+  const { error } = await client.from("asset_photos")
+    .upsert({ asset_id: assetId, image_data: image }, { onConflict: "asset_id" });
+  if (error) throw new Error("照片上傳失敗，請確認網路連線後再試。");
+}
