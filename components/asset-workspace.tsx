@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Sparkles, Timer } from "lucide-react";
+import { Armchair, ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Sparkles, Timer } from "lucide-react";
 import { ACTION_STATUS, cleanDraft, compareAssetCodes, money, summarize, type Asset, type AssetDraft, type AssetLog, type AssetPhotos, type Movement } from "@/lib/assets";
 import { DEMO_ASSETS, DEMO_LOGS, nextDemoAssetCode } from "@/lib/demo";
 import { connectSupabase, isConfigured, readAssets, readLogs } from "@/lib/supabase";
@@ -9,10 +9,12 @@ import { Inventory } from "./inventory";
 import { Capture } from "./capture";
 import { AssetChat } from "./asset-chat";
 import { Movements } from "./movements";
+import { FurnitureNeeds } from "./furniture-needs";
 
 const tabs = [
   { id: "inventory", label: "財產清冊總覽", icon: LayoutGrid, description: "掌握設備數量、預估價值與目前使用狀態。" },
   { id: "capture", label: "AI 拍照建檔", icon: Camera, description: "拍攝設備或型號標籤，辨識後確認資料即可建檔。" },
+  { id: "furniture", label: "傢俱需求", icon: Armchair, description: "填寫需要的傢俱和件數，查找目前可用的庫存。" },
   { id: "chat", label: "AI 智慧查詢", icon: Sparkles, description: "用白話查詢清冊中的設備、位置與使用狀態。" },
   { id: "movement", label: "領用與異動登記", icon: ArrowLeftRight, description: "登記設備領用、歸還和報修，並查看近期異動。" },
 ] as const;
@@ -173,6 +175,7 @@ export function AssetWorkspace() {
           </section>
           <div hidden={active !== "inventory"}><Inventory assets={assets} loading={loading} loadError={Boolean(loadError)} shareable={Boolean(client)} /></div>
           <div hidden={active !== "capture"}><Capture onSave={saveAsset} /></div>
+          <div hidden={active !== "furniture"}><FurnitureNeeds assets={assets} loading={loading} loadError={Boolean(loadError)} shareable={Boolean(client)} /></div>
           <div hidden={active !== "chat"}><AssetChat configured={Boolean(client)} /></div>
           <div hidden={active !== "movement"}><Movements assets={assets} logs={logs.slice(0, 50)} onSave={saveMovement} /></div>
         </main>
