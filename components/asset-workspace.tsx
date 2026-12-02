@@ -83,11 +83,14 @@ export function AssetWorkspace() {
     let assetCode: string;
     if (client) {
       const hasPhotos = Boolean(photos.appearance || photos.label);
-      const { data, error } = await client.rpc(hasPhotos ? "create_asset_with_photos" : "create_numbered_asset", {
+      const hasExtra = Boolean(photos.extra?.length);
+      const photoRpc = hasExtra ? "create_asset_with_gallery" : "create_asset_with_photos";
+      const { data, error } = await client.rpc(hasPhotos || hasExtra ? photoRpc : "create_numbered_asset", {
         p_id: id, p_name: asset.name, p_brand: asset.brand,
         p_model: asset.model, p_specs: asset.specs, p_price: asset.price,
         p_location: asset.location, p_status: asset.status, p_custodian: asset.custodian, p_user_name: user_name,
-        ...(hasPhotos ? { p_image_data: photos.appearance ?? null, p_label_image_data: photos.label ?? null } : {}),
+        ...(hasPhotos || hasExtra ? { p_image_data: photos.appearance ?? null, p_label_image_data: photos.label ?? null } : {}),
+        ...(hasExtra ? { p_extra_images: photos.extra } : {}),
       });
       if (error?.code === "PGRST202") throw new Error("請先完成最新的資料庫更新再建檔。");
       if (error || typeof data !== "string") throw new Error("建檔失敗，請確認連線後再試。");

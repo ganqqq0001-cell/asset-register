@@ -120,4 +120,5 @@ export const PHOTO_SLOTS = [
   { id: "label", title: "型號標籤" },
 ] as const;
 export type PhotoSlot = (typeof PHOTO_SLOTS)[number]["id"];
-export type AssetPhotos = Partial<Record<PhotoSlot, string>>;
+export type AssetPhotos = Partial<Record<PhotoSlot, string>> & { extra?: string[] };
+export const MAX_EXTRA_PHOTOS = 8;

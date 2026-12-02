@@ -239,3 +239,9 @@ textarea.field { resize: vertical; }
 @media (max-width: 540px) {
   .photo-slots { grid-template-columns: minmax(0, 1fr); }
 }
+
+.photo-gallery-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.photo-gallery-heading h3 { font-weight: 700; }
+.photo-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; margin-top: 10px; }
+.photo-gallery li { position: relative; display: grid; align-content: start; justify-items: center; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 7px; }
+.photo-gallery img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }

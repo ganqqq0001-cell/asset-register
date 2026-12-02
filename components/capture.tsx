@@ -2,15 +2,17 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Camera, Check, ImagePlus, Sparkles, Upload, X } from "lucide-react";
-import { EMPTY_DRAFT, PHOTO_SLOTS, STATUSES, type Analysis, type AssetDraft, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
-import { compressImage, errorMessage, postJson } from "@/lib/browser";
+import { EMPTY_DRAFT, MAX_EXTRA_PHOTOS, PHOTO_SLOTS, STATUSES, type Analysis, type AssetDraft, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
+import { compressImage, compressPhotoBatch, errorMessage, postJson } from "@/lib/browser";
 
 type Photo = Awaited<ReturnType<typeof compressImage>> & { name: string };
 
 export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, photos: AssetPhotos) => Promise<void> }) {
   const [draft, setDraft] = useState<AssetDraft>(EMPTY_DRAFT);
   const [photos, setPhotos] = useState<Partial<Record<PhotoSlot, Photo>>>({});
-  const analysisPhoto = photos.label ?? photos.appearance;
+  const [extra, setExtra] = useState<string[]>([]);
+  const analysisImage = photos.label?.dataUrl ?? photos.appearance?.dataUrl ?? extra[0];
+  const extraPicker = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState<"image" | "ai" | "save">();
@@ -40,14 +42,30 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     }
   }
 
+  async function addExtra(files: File[]) {
+    if (!files.length || busy) return;
+    setBusy("image");
+    setError("");
+    setSuccess("");
+    try {
+      const additions = await compressPhotoBatch(files, MAX_EXTRA_PHOTOS - extra.length);
+      requestId.current = null;
+      setExtra((previous) => [...previous, ...additions]);
+    } catch (problem) {
+      setError(errorMessage(problem, "無法讀取補充照片。"));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
   async function analyze() {
-    if (!analysisPhoto || busy) return;
+    if (!analysisImage || busy) return;
     setError("");
     setSuccess("");
     setBusy("ai");
     try {
       const data = await postJson<Analysis>("/api/analyze-image", {
-        imageBase64: analysisPhoto.dataUrl.split(",")[1],
+        imageBase64: analysisImage.split(",")[1],
         mimeType: "image/jpeg",
       });
       requestId.current = null;
@@ -72,9 +90,10 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     setBusy("save");
     requestId.current ??= crypto.randomUUID();
     try {
-      await onSave(draft, requestId.current, { appearance: photos.appearance?.dataUrl, label: photos.label?.dataUrl });
+      await onSave(draft, requestId.current, { appearance: photos.appearance?.dataUrl, label: photos.label?.dataUrl, extra });
       setDraft(EMPTY_DRAFT);
       setPhotos({});
+      setExtra([]);
       setSuccess("");
       requestId.current = null;
     } catch (problem) {
@@ -92,7 +111,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
 
   return <div className="two-columns">
     <section className="panel">
-      <div className="panel-heading"><div><h2>設備照片</h2><p>兩張照片都可一起儲存。有型號標籤時會優先用它辨識。</p></div></div>
+      <div className="panel-heading"><div><h2>設備照片</h2><p>最多可存 10 張照片。有型號標籤時會優先用它辨識。</p></div></div>
       <div className="panel-body">
         <div className="photo-slots">
           {PHOTO_SLOTS.map(({ id, title }) => {
@@ -129,8 +148,27 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
             </section>;
           })}
         </div>
+        <section className="mt-4">
+          <div className="photo-gallery-heading">
+            <h3>補充照片（{extra.length} / {MAX_EXTRA_PHOTOS}）</h3>
+            <input type="file" ref={extraPicker} accept="image/*" multiple hidden onChange={(event) => {
+              void addExtra(Array.from(event.target.files ?? []));
+              event.target.value = "";
+            }} />
+            <button type="button" className="btn outline" disabled={Boolean(busy) || extra.length >= MAX_EXTRA_PHOTOS}
+              onClick={() => extraPicker.current?.click()}><ImagePlus size={16} />新增補充照片</button>
+          </div>
+          {extra.length > 0 && <ol className="photo-gallery">
+            {extra.map((image, index) => <li key={index}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image} alt={`補充照片 ${index + 1} 預覽`} />
+              <button type="button" className="icon-button remove-photo" disabled={Boolean(busy)} aria-label={`移除補充照片 ${index + 1}`}
+                onClick={() => { requestId.current = null; setExtra((previous) => previous.filter((_, i) => i !== index)); setSuccess(""); }}><X size={17} /></button>
+            </li>)}
+          </ol>}
+        </section>
         <div className="form-actions justify-end">
-          <button className="btn primary" type="button" disabled={Boolean(busy) || !analysisPhoto} onClick={() => void analyze()}>
+          <button className="btn primary" type="button" disabled={Boolean(busy) || !analysisImage} onClick={() => void analyze()}>
             <Sparkles size={17} />{busy === "ai" ? "辨識中…" : "開始辨識"}
           </button>
         </div>

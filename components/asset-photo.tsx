@@ -3,15 +3,19 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ImagePlus } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { compressImage, errorMessage } from "@/lib/browser";
-import { PHOTO_SLOTS, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
-import { readAssetPhotos, saveAssetPhoto } from "@/lib/supabase";
+import { compressImage, compressPhotoBatch, errorMessage } from "@/lib/browser";
+import { MAX_EXTRA_PHOTOS, PHOTO_SLOTS, type AssetPhotos, type PhotoSlot } from "@/lib/assets";
+import { readAssetPhotos, saveAssetExtraPhotos, saveAssetPhoto } from "@/lib/supabase";
 
 export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; assetId: string; name: string }) {
   const input = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
   const request = useRef(0);
+  const extraPicker = useRef<HTMLInputElement>(null);
+  const replacementPicker = useRef<HTMLInputElement>(null);
+  const replacementPosition = useRef<number | undefined>(undefined);
   const [photos, setPhotos] = useState<AssetPhotos>();
-  const [busy, setBusy] = useState<PhotoSlot>();
+  const [busy, setBusy] = useState<PhotoSlot | "extra">();
+  const extra = photos?.extra ?? [];
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -52,6 +56,26 @@ export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; 
     }
   }
 
+  async function uploadExtra(event: ChangeEvent<HTMLInputElement>, position?: number) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length || busy) return;
+    setBusy("extra");
+    setNotice("");
+    setError("");
+    request.current++;
+    try {
+      const images = await compressPhotoBatch(files, position === undefined ? MAX_EXTRA_PHOTOS - extra.length : 1);
+      await saveAssetExtraPhotos(client, assetId, images, position);
+      await refresh();
+      setNotice("已儲存補充照片。");
+    } catch (problem) {
+      setError(errorMessage(problem, "補充照片上傳失敗。"));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
   return <section className="panel mb-4" aria-labelledby="asset-photo-heading">
     <div className="panel-heading"><h2 id="asset-photo-heading">物品照片</h2></div>
     <div className="panel-body">
@@ -68,6 +92,23 @@ export function AssetPhoto({ client, assetId, name }: { client: SupabaseClient; 
           </button>
         </section>)}
       </div>
+      <section className="mt-4">
+        <div className="photo-gallery-heading">
+          <h3>補充照片（{extra.length} / {MAX_EXTRA_PHOTOS}）</h3>
+          <input type="file" ref={extraPicker} accept="image/*" multiple hidden onChange={uploadExtra} />
+          <input type="file" ref={replacementPicker} accept="image/*" hidden onChange={(event) => void uploadExtra(event, replacementPosition.current)} />
+          <button type="button" className="btn outline" disabled={!photos || Boolean(busy) || extra.length >= MAX_EXTRA_PHOTOS}
+            onClick={() => extraPicker.current?.click()}><ImagePlus size={16} />{busy === "extra" ? "上傳中…" : "新增補充照片"}</button>
+        </div>
+        {extra.length > 0 && <ol className="photo-gallery">
+          {extra.map((image, index) => <li key={index}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image} alt={`${name}的補充照片 ${index + 1}`} />
+            <button type="button" className="btn outline" disabled={Boolean(busy)} aria-label={`更換補充照片 ${index + 1}`}
+              onClick={() => { replacementPosition.current = index + 1; replacementPicker.current?.click(); }}>更換</button>
+          </li>)}
+        </ol>}
+      </section>
       {error && <p role="alert" className="form-error">{error}{" "}
         <button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => void refresh()}>重新讀取</button>
       </p>}

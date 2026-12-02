@@ -65,9 +65,9 @@ export async function updateAsset(client: SupabaseClient, original: Asset, field
 
 export async function readAssetPhotos(client: SupabaseClient, assetId: string): Promise<AssetPhotos> {
   const { data, error } = await client.from("asset_photos")
-    .select("image_data,label_image_data").eq("asset_id", assetId).maybeSingle();
+    .select("image_data,label_image_data,extra_images").eq("asset_id", assetId).maybeSingle();
   if (error) throw error;
-  return { appearance: data?.image_data ?? undefined, label: data?.label_image_data ?? undefined };
+  return { appearance: data?.image_data ?? undefined, label: data?.label_image_data ?? undefined, extra: data?.extra_images ?? [] };
 }
 
 export async function saveAssetPhoto(client: SupabaseClient, assetId: string, slot: PhotoSlot, image: string) {
@@ -75,4 +75,12 @@ export async function saveAssetPhoto(client: SupabaseClient, assetId: string, sl
     p_id: assetId, p_slot: slot, p_image_data: image,
   });
   if (error) throw new Error("照片上傳失敗，請確認網路連線後再試。");
+}
+
+export async function saveAssetExtraPhotos(client: SupabaseClient, assetId: string, images: string[], position?: number) {
+  const result = position === undefined
+    ? await client.rpc("append_asset_extra_photos", { p_id: assetId, p_images: images })
+    : await client.rpc("replace_asset_extra_photo", { p_id: assetId, p_position: position, p_image: images[0] });
+  if (result.error?.code === "23514") throw new Error("最多可儲存 10 張照片。請確認剩餘空間後再試。");
+  if (result.error) throw new Error("補充照片上傳失敗，請稍後再試。");
 }

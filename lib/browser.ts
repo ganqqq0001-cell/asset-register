@@ -44,3 +44,13 @@ export async function compressImage(file: File) {
     URL.revokeObjectURL(url);
   }
 }
+
+export async function compressPhotoBatch(files: File[], available: number): Promise<string[]> {
+  if (files.length > available) throw new Error(`還可上傳 ${available} 張補充照片，請重新選擇。`);
+  const photos: string[] = [];
+  for (const file of files) {
+    const { dataUrl } = await compressImage(file);
+    photos.push(dataUrl);
+  }
+  return photos;
+}
