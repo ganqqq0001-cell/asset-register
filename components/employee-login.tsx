@@ -33,7 +33,7 @@ export function EmployeeLogin({ employee, invite, next }: { employee: string; in
         <button className="btn primary w-full" type="submit" disabled={pending}>
           {pending ? "處理中…" : invite ? "設定密碼並登入" : "登入"}
         </button>
-        {!invite && <p className="text-xs text-[#59675b]">首次登入請使用管理員提供的開通連結。</p>}
+        {!invite && <p className="text-xs text-[#59675b]">首次登入會以輸入的員工代號與密碼建立帳號。新密碼至少 8 個字元。</p>}
       </form>
     </section>
   </main>;
