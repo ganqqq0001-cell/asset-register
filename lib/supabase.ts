@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { compareAssetCodes, type Asset, type AssetLog } from "./assets";
+import { compareAssetCodes, type Asset, type AssetFields, type AssetLog } from "./assets";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -34,4 +34,31 @@ export async function readLogs(client: SupabaseClient) {
     .select("*").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50);
   if (error) throw error;
   return data as AssetLog[];
+}
+
+export const isAssetId = (id: string) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+
+export async function readAsset(client: SupabaseClient, id: string): Promise<Asset | null> {
+  const { data, error } = await client.from("assets").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data as Asset | null;
+}
+
+export async function updateAsset(client: SupabaseClient, original: Asset, fields: AssetFields) {
+  const changed = (Object.keys(fields) as (keyof AssetFields)[])
+    .filter((key) => fields[key] !== original[key]);
+  if (!changed.length) return null;
+
+  const patch = Object.fromEntries(changed.map((key) => [key, fields[key]]));
+  let query = client.from("assets").update(patch).eq("id", original.id);
+  // Match only edited fields so concurrent edits to other fields can both succeed.
+  for (const key of changed) {
+    const previous = original[key];
+    query = previous === null ? query.is(key, null) : query.eq(key, previous);
+  }
+
+  const { data, error } = await query.select("*").maybeSingle();
+  if (error) throw new Error("儲存失敗，請確認網路與資料庫連線後再試。");
+  if (!data) throw new Error("這些欄位已被其他人更新，請取消編輯、查看最新資料後再試。");
+  return data as Asset;
 }

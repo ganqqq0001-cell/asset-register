@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useState } from "react";
-import { Archive, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Search } from "lucide-react";
+import { Archive, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, QrCode, Search } from "lucide-react";
 import { money, STATUSES, timestamp, type Asset, type Status } from "@/lib/assets";
 
 const pageSize = 10;
@@ -11,7 +12,7 @@ export function StatusBadge({ status }: { status: Status }) {
   return <span className={`badge ${badgeClass[status]}`}><i />{status}</span>;
 }
 
-export function Inventory({ assets, loading, loadError }: { assets: Asset[]; loading: boolean; loadError: boolean }) {
+export function Inventory({ assets, loading, loadError, shareable }: { assets: Asset[]; loading: boolean; loadError: boolean; shareable: boolean }) {
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -44,7 +45,7 @@ export function Inventory({ assets, loading, loadError }: { assets: Asset[]; loa
   }
 
   return <section className="panel" aria-labelledby="inventory-title">
-    <div className="panel-heading"><div><h2 id="inventory-title">設備清單</h2><p>搜尋設備、查看保管資訊，或匯出目前篩選結果。</p></div></div>
+    <div className="panel-heading"><div><h2 id="inventory-title">設備清單</h2><p>搜尋設備、查看資料、列印 QR 標籤或匯出清單。</p></div></div>
     <div className="toolbar">
       <label className="search-box"><Search size={17} /><input aria-label="搜尋設備" value={keyword}
         placeholder="搜尋編號、設備名稱、品牌、型號或保管人"
@@ -66,13 +67,18 @@ export function Inventory({ assets, loading, loadError }: { assets: Asset[]; loa
           {pageRows.map((asset, index) => <Fragment key={asset.id}>
             <tr className={index % 2 ? "striped" : ""}>
               <td><span className="asset-code">{asset.asset_code}</span></td>
-              <td><strong>{asset.name}</strong></td><td>{asset.brand || "—"}</td><td>{asset.model || "—"}</td>
+              <td><strong>{shareable
+                ? <Link className="asset-detail-link" href={`/assets/${asset.id}`} prefetch={false}>{asset.name}</Link>
+                : asset.name}</strong></td><td>{asset.brand || "—"}</td><td>{asset.model || "—"}</td>
               <td>{asset.location || "—"}</td><td className="numeric nowrap">{money(asset.price)}</td>
               <td><StatusBadge status={asset.status} /></td><td>{asset.custodian || "—"}</td>
-              <td><button className="icon-button" aria-label={`查看 ${asset.asset_code} 詳細資料`} aria-expanded={expanded === asset.id}
+              <td><div className="asset-row-actions">
+                {shareable && <Link className="icon-button" href={`/assets/${asset.id}/label`} prefetch={false}
+                  aria-label={`${asset.asset_code} 的 QR 標籤`} title="QR 標籤"><QrCode size={17} /></Link>}
+                <button className="icon-button" aria-label={`查看 ${asset.asset_code} 詳細資料`} aria-expanded={expanded === asset.id}
                 onClick={() => setExpanded(expanded === asset.id ? "" : asset.id)}>
                 <ChevronDown size={17} className={expanded === asset.id ? "rotate-180" : ""} />
-              </button></td>
+              </button></div></td>
             </tr>
             {expanded === asset.id && <tr className="detail-row"><td colSpan={9}><dl><div><dt>詳細規格</dt><dd>{asset.specs || "未填寫"}</dd></div><div><dt>建檔時間</dt><dd>{timestamp(asset.created_at)}</dd></div></dl></td></tr>}
           </Fragment>)}

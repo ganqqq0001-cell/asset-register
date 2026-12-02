@@ -166,7 +166,7 @@ export function AssetWorkspace() {
               </article>
             ))}
           </section>
-          <div hidden={active !== "inventory"}><Inventory assets={assets} loading={loading} loadError={Boolean(loadError)} /></div>
+          <div hidden={active !== "inventory"}><Inventory assets={assets} loading={loading} loadError={Boolean(loadError)} shareable={Boolean(client)} /></div>
           <div hidden={active !== "capture"}><Capture onSave={saveAsset} /></div>
           <div hidden={active !== "chat"}><AssetChat configured={Boolean(client)} /></div>
           <div hidden={active !== "movement"}><Movements assets={assets} logs={logs.slice(0, 50)} onSave={saveMovement} /></div>

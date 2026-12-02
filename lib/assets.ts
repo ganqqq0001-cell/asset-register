@@ -33,10 +33,9 @@ export type AssetLog = {
   created_at: string;
 };
 
-export type AssetDraft = Omit<Asset, "id" | "asset_code" | "created_at" | "price"> & {
-  price: string;
-  user_name: string;
-};
+export type AssetFields = Pick<Asset, "name" | "brand" | "model" | "specs" | "price" | "location" | "status" | "custodian">;
+export type AssetFieldDraft = Omit<AssetFields, "price"> & { price: string };
+export type AssetDraft = AssetFieldDraft & { user_name: string };
 
 export type Movement = {
   id: string;
@@ -90,13 +89,15 @@ const dateTime = new Intl.DateTimeFormat("zh-TW", {
 export const money = (price: number | null) => price === null ? "未估價" : `NT$ ${currency.format(price)}`;
 export const timestamp = (date: string) => dateTime.format(new Date(date));
 
-export function cleanDraft(draft: AssetDraft) {
+export function cleanAssetFields(draft: AssetFieldDraft): AssetFields {
   const price = draft.price.trim() === "" ? null : Number(draft.price);
   if (price !== null && (!Number.isFinite(price) || price < 0 || price > 9999999999.99)) {
     throw new Error("預估市價須介於 NT$ 0 至 9,999,999,999.99。");
   }
-  const clean = {
-    name: draft.name.trim(),
+  const name = draft.name.trim();
+  if (!name) throw new Error("請填寫設備名稱。");
+  return {
+    name,
     brand: draft.brand.trim(),
     model: draft.model.trim(),
     specs: draft.specs.trim(),
@@ -104,10 +105,12 @@ export function cleanDraft(draft: AssetDraft) {
     location: draft.location.trim(),
     status: draft.status,
     custodian: draft.custodian.trim(),
-    user_name: draft.user_name.trim(),
   };
-  if (!clean.name || !clean.user_name) {
-    throw new Error("請填寫設備名稱與建檔人。");
-  }
-  return clean;
+}
+
+export function cleanDraft(draft: AssetDraft) {
+  const fields = cleanAssetFields(draft);
+  const user_name = draft.user_name.trim();
+  if (!user_name) throw new Error("請填寫建檔人。");
+  return { ...fields, user_name };
 }
