@@ -8,7 +8,7 @@ import { compressImage, compressPhotoBatch, errorMessage, postJson } from "@/lib
 type Photo = Awaited<ReturnType<typeof compressImage>> & { name: string };
 
 const lookupMessages = {
-  "missing-model": "照片中未能確認品牌和完整型號，請補拍清楚的型號標籤再試。",
+  "missing-model": "請補拍清楚的品牌與型號標籤，或拍到瓶裝商品的名稱與容量。",
   "no-sources": "這次查詢沒有找到可核對的來源。",
   unavailable: "網路查詢暫時無法使用，仍可手動填寫規格和市價。",
   quota: "網路查詢額度不足，仍可手動填寫規格和市價。",
@@ -26,13 +26,23 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
   const [busy, setBusy] = useState<"image" | "ai" | "save">();
   const [dragging, setDragging] = useState<PhotoSlot>();
   const requestId = useRef<string | null>(null);
+  const autoSpecs = useRef("");
   const filePicker = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
   const camera = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
 
   function setField(key: keyof AssetDraft, value: string) {
     requestId.current = null;
-    if (key === "brand" || key === "model") setLookup(undefined);
-    setDraft((previous) => ({ ...previous, [key]: value }));
+    const identityChanged = key === "name" || key === "brand" || key === "model";
+    const oldAutoSpecs = autoSpecs.current;
+    if (identityChanged) {
+      setLookup(undefined);
+      autoSpecs.current = "";
+    }
+    setDraft((previous) => ({
+      ...previous,
+      specs: identityChanged && previous.specs === oldAutoSpecs ? "" : previous.specs,
+      [key]: value,
+    }));
   }
 
   async function usePhoto(slot: PhotoSlot, file?: File) {
@@ -81,11 +91,16 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
         mimeType: "image/jpeg",
       });
       requestId.current = null;
+      const oldAutoSpecs = autoSpecs.current;
+      const specs = data.lookup?.status === "found"
+        ? [...new Set(data.lookup.specs.map(({ summary }) => summary))].join("\n") : "";
+      autoSpecs.current = specs;
       setDraft((previous) => ({
         ...previous,
         name: data.name,
         brand: data.brand,
         model: data.model,
+        specs: !previous.specs.trim() || previous.specs === oldAutoSpecs ? specs : previous.specs,
       }));
       setLookup(data.lookup);
       setSuccess("照片辨識完成。請核對設備資料，再自行填寫預估市價。");
@@ -105,6 +120,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     try {
       await onSave(draft, requestId.current, { appearance: photos.appearance?.dataUrl, label: photos.label?.dataUrl, extra });
       setDraft(EMPTY_DRAFT);
+      autoSpecs.current = "";
       setPhotos({});
       setExtra([]);
       setSuccess("");
@@ -196,7 +212,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       </div>
     </section>
     <section className="panel">
-      <div className="panel-heading"><div><h2>建檔資料</h2><p>辨識出品牌和型號後，會自動查原廠規格與台灣價格。預估市價由你手填。</p></div></div>
+      <div className="panel-heading"><div><h2>建檔資料</h2><p>查到的原廠規格會自動帶入。預估市價由你手填。</p></div></div>
       <form className="panel-body" onSubmit={submit}>
         <fieldset disabled={Boolean(busy)} className="form-grid">
           <label>財產編號<input className="field" value="儲存時自動配號" readOnly /></label>
@@ -220,15 +236,17 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
             <p className="mt-1">查詢日期 {lookup.checkedOn}</p>
             <h4 className="mt-3 font-semibold">原廠規格</h4>
             {lookup.specs.length ? <ul className="mt-1 space-y-2">
-              {lookup.specs.map(({ title, url, summary }) => <li className="break-words" key={url}>
+              {lookup.specs.map(({ title, url, summary }, index) => <li className="break-words" key={`${url}-${index}`}>
                 <p>{summary}</p>
                 <a className="underline" href={url} target="_blank" rel="noopener noreferrer">{title}</a>
               </li>)}
             </ul> : <p className="mt-1">查無可核對的原廠規格。</p>}
             <h4 className="mt-3 font-semibold">台灣參考價</h4>
             {lookup.prices.length ? <ul className="mt-1 space-y-2">
-              {lookup.prices.map(({ title, url, amount, condition }) => <li className="break-words" key={`${url}-${amount}`}>
-                <p>NT$ {amount.toLocaleString("zh-TW")} · {condition === "未標示" ? "品況未標示" : condition}</p>
+              {lookup.prices.map(({ title, url, amount, packCount, condition }, index) => <li className="break-words" key={`${url}-${index}`}>
+                <p>NT$ {amount.toLocaleString("zh-TW")}{packCount
+                  ? `／${packCount} 瓶（平均每瓶 NT$ ${(amount / packCount).toLocaleString("zh-TW", { maximumFractionDigits: 2 })}）`
+                  : ` · ${condition === "未標示" ? "品況未標示" : condition}`}</p>
                 <a className="underline" href={url} target="_blank" rel="noopener noreferrer">{title}</a>
               </li>)}
             </ul> : <p className="mt-1">查無可核對的同型號報價。</p>}

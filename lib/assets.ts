@@ -49,6 +49,7 @@ export type Analysis = {
   name: string;
   brand: string;
   model: string;
+  capacityMl?: number | null;
   lookup?: AssetLookup;
 };
 
@@ -57,7 +58,7 @@ export type AssetLookup =
   | {
       status: "found";
       specs: { title: string; url: string; summary: string }[];
-      prices: { title: string; url: string; amount: number; condition: "新品" | "二手" | "未標示" }[];
+      prices: { title: string; url: string; amount: number; packCount?: number; condition: "新品" | "二手" | "未標示" }[];
       checkedOn: string;
     };
 
