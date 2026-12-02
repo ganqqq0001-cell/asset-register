@@ -6,6 +6,11 @@ import { EMPTY_DRAFT, MAX_EXTRA_PHOTOS, PHOTO_SLOTS, STATUSES, type Analysis, ty
 import { compressImage, compressPhotoBatch, errorMessage, postJson } from "@/lib/browser";
 
 type Photo = Awaited<ReturnType<typeof compressImage>> & { name: string };
+type PhotoSlots = Partial<Record<PhotoSlot, Photo>>;
+
+function preferredImage(photos: PhotoSlots, extra: string[]) {
+  return photos.label?.dataUrl ?? photos.appearance?.dataUrl ?? extra[0];
+}
 
 const lookupMessages = {
   "missing-model": "請補拍清楚的品牌與型號標籤，或拍到瓶裝商品的名稱與容量。",
@@ -16,12 +21,13 @@ const lookupMessages = {
 
 export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, photos: AssetPhotos) => Promise<void> }) {
   const [draft, setDraft] = useState<AssetDraft>(EMPTY_DRAFT);
-  const [photos, setPhotos] = useState<Partial<Record<PhotoSlot, Photo>>>({});
+  const [photos, setPhotos] = useState<PhotoSlots>({});
   const [extra, setExtra] = useState<string[]>([]);
-  const analysisImage = photos.label?.dataUrl ?? photos.appearance?.dataUrl ?? extra[0];
+  const analysisImage = preferredImage(photos, extra);
   const extraPicker = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [analysisFailed, setAnalysisFailed] = useState(false);
   const [lookup, setLookup] = useState<AssetLookup>();
   const [busy, setBusy] = useState<"image" | "ai" | "save">();
   const [dragging, setDragging] = useState<PhotoSlot>();
@@ -48,13 +54,10 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
   async function usePhoto(slot: PhotoSlot, file?: File) {
     if (!file || busy) return;
     setError("");
-    setSuccess("");
     setBusy("image");
-    requestId.current = null;
     try {
       const result = await compressImage(file);
-      setPhotos((previous) => ({ ...previous, [slot]: { ...result, name: file.name } }));
-      setLookup(undefined);
+      await updatePhotos({ ...photos, [slot]: { ...result, name: file.name } }, extra);
     } catch (problem) {
       setError(errorMessage(problem, "無法讀取圖片。"));
     } finally {
@@ -66,12 +69,9 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     if (!files.length || busy) return;
     setBusy("image");
     setError("");
-    setSuccess("");
     try {
       const additions = await compressPhotoBatch(files, MAX_EXTRA_PHOTOS - extra.length);
-      requestId.current = null;
-      setExtra((previous) => [...previous, ...additions]);
-      if (!analysisImage) setLookup(undefined);
+      await updatePhotos(photos, [...extra, ...additions]);
     } catch (problem) {
       setError(errorMessage(problem, "無法讀取補充照片。"));
     } finally {
@@ -79,15 +79,31 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     }
   }
 
-  async function analyze() {
-    if (!analysisImage || busy) return;
+  async function updatePhotos(nextPhotos: PhotoSlots, nextExtra: string[]) {
+    requestId.current = null;
+    setPhotos(nextPhotos);
+    setExtra(nextExtra);
+    const nextImage = preferredImage(nextPhotos, nextExtra);
+    if (nextImage === analysisImage) return;
+    if (nextImage) {
+      await analyze(nextImage);
+    } else {
+      setError("");
+      setSuccess("");
+      setLookup(undefined);
+      setAnalysisFailed(false);
+    }
+  }
+
+  async function analyze(image: string) {
     setError("");
     setSuccess("");
     setLookup(undefined);
+    setAnalysisFailed(false);
     setBusy("ai");
     try {
       const data = await postJson<Analysis>("/api/analyze-image", {
-        imageBase64: analysisImage.split(",")[1],
+        imageBase64: image.split(",")[1],
         mimeType: "image/jpeg",
       });
       requestId.current = null;
@@ -105,6 +121,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       setLookup(data.lookup);
       setSuccess("照片辨識完成。請核對設備資料，再自行填寫預估市價。");
     } catch (problem) {
+      setAnalysisFailed(true);
       setError(errorMessage(problem, "圖片辨識失敗。"));
     } finally {
       setBusy(undefined);
@@ -125,6 +142,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       setExtra([]);
       setSuccess("");
       setLookup(undefined);
+      setAnalysisFailed(false);
       requestId.current = null;
     } catch (problem) {
       setError(errorMessage(problem, "儲存失敗。"));
@@ -141,7 +159,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
 
   return <div className="two-columns">
     <section className="panel">
-      <div className="panel-heading"><div><h2>設備照片</h2><p>最多可存 10 張照片。有型號標籤時會優先用它辨識。</p></div></div>
+      <div className="panel-heading"><div><h2>設備照片</h2><p>拍照或上傳後自動辨識，優先使用型號標籤。最多可存 10 張。</p></div></div>
       <div className="panel-body">
         <div className="photo-slots">
           {PHOTO_SLOTS.map(({ id, title }) => {
@@ -161,12 +179,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
                   <img src={photo.dataUrl} alt={`${title}預覽`} />
                   <p className="photo-caption" title={photo.name}>{photo.name} · {photo.width} × {photo.height} px</p>
                   <button type="button" className="icon-button remove-photo" aria-label={`移除${title}`} disabled={Boolean(busy)}
-                    onClick={() => {
-                      requestId.current = null;
-                      setPhotos((previous) => ({ ...previous, [id]: undefined }));
-                      setSuccess("");
-                      setLookup(undefined);
-                    }}><X size={18} /></button>
+                    onClick={() => void updatePhotos({ ...photos, [id]: undefined }, extra)}><X size={18} /></button>
                 </> : <>
                   <span className="upload-icon"><ImagePlus size={25} /></span>
                   <p>可拖曳照片到這裡</p>
@@ -194,20 +207,18 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image} alt={`補充照片 ${index + 1} 預覽`} />
               <button type="button" className="icon-button remove-photo" disabled={Boolean(busy)} aria-label={`移除補充照片 ${index + 1}`}
-                onClick={() => {
-                  requestId.current = null;
-                  setExtra((previous) => previous.filter((_, i) => i !== index));
-                  setSuccess("");
-                  if (!photos.label && !photos.appearance && index === 0) setLookup(undefined);
-                }}><X size={17} /></button>
+                onClick={() => void updatePhotos(photos, extra.filter((_, i) => i !== index))}><X size={17} /></button>
             </li>)}
           </ol>}
         </section>
-        <div className="form-actions justify-end">
-          <button className="btn primary" type="button" disabled={Boolean(busy) || !analysisImage} onClick={() => void analyze()}>
-            <Sparkles size={17} />{busy === "ai" ? "辨識及查詢中…" : "開始辨識"}
+        {(busy === "image" || busy === "ai") && <p className="banner mt-4" role="status">
+          {busy === "image" ? "正在處理照片…" : "正在辨識照片並查詢資料…"}
+        </p>}
+        {analysisFailed && analysisImage && <div className="form-actions justify-end">
+          <button className="btn outline" type="button" disabled={Boolean(busy)} onClick={() => void analyze(analysisImage)}>
+            <Sparkles size={17} />重新辨識
           </button>
-        </div>
+        </div>}
         {success && <p className="banner success mt-4" role="status">{success}</p>}
       </div>
     </section>
