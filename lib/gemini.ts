@@ -1,7 +1,7 @@
 import "server-only";
 import { ApiError, GoogleGenAI } from "@google/genai";
 
-export const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+export const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 export function connectGemini() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -47,8 +47,6 @@ export async function getJson(request: Request, maxBytes: number): Promise<unkno
   }
 }
 
-type ImageAnalysisStage = "查證設備與市價" | "整理辨識結果";
-
 function googleErrorDetails(error: ApiError) {
   let message = error.message;
   let code: string | undefined;
@@ -81,7 +79,7 @@ function googleErrorDetails(error: ApiError) {
   };
 }
 
-export function apiFailure(error: unknown, stage?: ImageAnalysisStage) {
+export function apiFailure(error: unknown, stage?: "辨識照片") {
   if (error instanceof HttpError) {
     return Response.json({ error: error.message }, { status: error.status });
   }

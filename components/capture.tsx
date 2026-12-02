@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Camera, Check, ExternalLink, ImagePlus, Sparkles, Upload, X } from "lucide-react";
+import { Camera, Check, ImagePlus, Sparkles, Upload, X } from "lucide-react";
 import { EMPTY_DRAFT, STATUSES, type Analysis, type AssetDraft } from "@/lib/assets";
 import { compressImage, errorMessage, postJson } from "@/lib/browser";
 
@@ -10,7 +10,6 @@ type Photo = Awaited<ReturnType<typeof compressImage>> & { name: string };
 export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) => Promise<void> }) {
   const [draft, setDraft] = useState<AssetDraft>(EMPTY_DRAFT);
   const [photo, setPhoto] = useState<Photo>();
-  const [research, setResearch] = useState<Analysis>();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState<"image" | "ai" | "save">();
@@ -29,7 +28,6 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
     setError("");
     setSuccess("");
     setBusy("image");
-    setResearch(undefined);
     setPhoto(undefined);
     try {
       setPhoto({ ...await compressImage(file), name: file.name });
@@ -51,12 +49,12 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
         mimeType: "image/jpeg",
       });
       requestId.current = null;
-      setResearch(data);
       setDraft((previous) => ({
-        ...previous, name: data.name || previous.name, model: data.model,
-        specs: data.specs, price: data.price === null ? "" : String(data.price),
+        ...previous,
+        name: data.name,
+        model: [data.brand, data.model].filter(Boolean).join(" "),
       }));
-      setSuccess(data.price === null ? "辨識完成。缺少可核對的臺灣市價，請視需要補填。" : "辨識完成。儲存前請核對型號、規格與估價。");
+      setSuccess("照片辨識完成。請核對設備資料，再自行填寫預估市價。");
     } catch (problem) {
       setError(errorMessage(problem, "圖片辨識失敗。"));
     } finally {
@@ -74,7 +72,6 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
       await onSave(draft, requestId.current);
       setDraft(EMPTY_DRAFT);
       setPhoto(undefined);
-      setResearch(undefined);
       setSuccess("");
       requestId.current = null;
     } catch (problem) {
@@ -108,7 +105,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
             <img src={photo.dataUrl} alt="待辨識設備照片" />
             <p className="photo-caption" title={photo.name}>{photo.name} · {photo.width} × {photo.height} px</p>
             <button type="button" className="icon-button remove-photo" aria-label="移除照片" disabled={Boolean(busy)}
-              onClick={() => { setPhoto(undefined); setResearch(undefined); setSuccess(""); }}><X size={18} /></button>
+              onClick={() => { setPhoto(undefined); setSuccess(""); }}><X size={18} /></button>
           </> : <>
             <span className="upload-icon"><ImagePlus size={29} /></span>
             <strong>{busy === "image" ? "正在壓縮照片…" : "拖曳照片到這裡"}</strong>
@@ -123,24 +120,18 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string) =>
           </button>
         </div>
         {success && <p className="banner success mt-4" role="status">{success}</p>}
-        {research && research.sources.length > 0 && <div className="sources">
-          <h3>Google Search 參考來源</h3>
-          <ul>{research.sources.map(({ url, title }) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{title}<ExternalLink size={13} /></a></li>)}</ul>
-        </div>}
-        {research?.searchSuggestions && <iframe title="Google 搜尋建議" className="search-suggestions"
-          sandbox="allow-popups allow-popups-to-escape-sandbox"
-          srcDoc={`<base target="_blank"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https:">${research.searchSuggestions}`} />}
+
       </div>
     </section>
     <section className="panel">
-      <div className="panel-heading"><div><h2>建檔資料</h2><p>辨識結果可編輯，也可直接手動建檔。</p></div></div>
+      <div className="panel-heading"><div><h2>建檔資料</h2><p>照片辨識會填入設備名稱與品牌型號，市價由你手填。</p></div></div>
       <form className="panel-body" onSubmit={submit}>
         <fieldset disabled={Boolean(busy)} className="form-grid">
           {input("asset_code", "財產編號", 80, { required: true, placeholder: "例如 EQ-2026-009" })}
           {input("name", "設備名稱", 160, { required: true })}
           {input("model", "品牌型號", 200)}
           <label>預估市價（NT$）<input className="field" type="number" name="price" min="0" max="9999999999.99" step="0.01"
-            value={draft.price} onChange={(event) => setField("price", event.target.value)} placeholder="可留空" /></label>
+            value={draft.price} onChange={(event) => setField("price", event.target.value)} placeholder="自行填寫，可留空" /></label>
           <label className="full">詳細規格<textarea className="field" name="specs" value={draft.specs} rows={3} maxLength={4000}
             onChange={(event) => setField("specs", event.target.value)} /></label>
           {input("location", "放置地點", 160)}

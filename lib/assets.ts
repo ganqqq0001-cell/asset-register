@@ -47,11 +47,8 @@ export type Movement = {
 
 export type Analysis = {
   name: string;
+  brand: string;
   model: string;
-  specs: string;
-  price: number | null;
-  sources: { title: string; url: string }[];
-  searchSuggestions: string | null;
 };
 
 export type ChatTurn = { role: "user" | "assistant"; text: string };
