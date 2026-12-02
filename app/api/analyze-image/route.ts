@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiFailure, connectGemini, geminiModel, getJson, HttpError } from "@/lib/gemini";
 import { lookupAsset } from "@/lib/asset-lookup";
 import type { Analysis } from "@/lib/assets";
+import { authenticatedEmployee } from "@/lib/employee-session";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -28,6 +29,7 @@ const imageInstruction = [
 
 export async function POST(request: Request) {
   try {
+    if (!await authenticatedEmployee()) throw new HttpError(401, "請先登入員工帳號。");
     const input = inputSchema.safeParse(await getJson(request, 1_510_000));
     if (!input.success) throw new HttpError(400, "請提供壓縮後的 JPG 或 PNG Base64 圖片。");
     const { imageBase64, mimeType: declaredType } = input.data;

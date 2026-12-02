@@ -16,6 +16,8 @@
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase Publishable 或 legacy anon key |
 | `GEMINI_API_KEY` | 伺服器端 Gemini 金鑰 |
 | `GEMINI_MODEL` | 可省略，預設為 `gemini-3.5-flash-lite` |
+| `SUPABASE_SECRET_KEY` | 伺服器端 Supabase Secret key，用來開通帳號。也可使用既有的 service_role 金鑰。 |
+| `EMPLOYEE_INVITE_SECRET` | 簽發員工開通連結的伺服器金鑰，至少 32 字元。 |
 | `TAVILY_API_KEY` | 伺服器端 Tavily 金鑰。設定後，照片辨識可查同型號的原廠規格和台灣參考價。 |
 
 免費 API 額度由 Google 依專案與模型提供。參考 [Gemini 定價](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)。
@@ -97,6 +99,14 @@ asset-register/
 
 照片 API 使用一次 Gemini 圖片請求，回傳經伺服器驗證的結構化欄位。Chat API 從 Supabase 取得設備資料與統計，瀏覽器只送問題及對話脈絡。兩支 API 的 Gemini 金鑰均留在伺服器。照片辨識若遇到 Gemini 錯誤，畫面會顯示失敗階段、Gemini 的原始 HTTP 狀態與可用的錯誤代碼，並遮蔽回應中可能出現的金鑰。手機若無法讀取 HEIC 或 HEIF，頁面會提示先轉成 JPG 或 PNG。
 
-## 內部測試權限
+## 員工登入
 
-SQL 依需求啟用 RLS，允許匿名與已登入角色讀取、新增和修改這兩張表。這代表知道 Supabase 連線資訊的訪客可以直接使用資料 API 檢視或修改測試資料，操作人欄位也是自行填寫。兩支 AI 路由在此版本可匿名呼叫，並會使用部署者的 Gemini 配額。請使用測試資料，正式使用前應改為公司登入、依成員身分設定 RLS，以及替 API 加上授權和用量限制。上傳照片及查詢所需的清冊欄位會送往 Gemini。
+1. 在 Supabase Authentication 設定關閉公開註冊，並在部署環境設定上表的兩個伺服器金鑰。
+2. 部署登入版本並確認開通流程可用，接著在 Supabase SQL Editor 執行 [員工資料權限更新](supabase/migrations/202612030001_employee_access.sql)。這會關閉舊版的匿名資料表和寫入函式權限。新專案須先執行基礎架構與先前遷移。
+3. 將與部署環境相同的 `EMPLOYEE_INVITE_SECRET` 放進管理員本機的 `.env.local`，再執行下列命令。將輸出的連結私下交給該員工。連結有效 48 小時。
+
+```bash
+node --env-file=.env.local scripts/employee-invite.mjs T0001
+```
+
+員工在開通頁第一次設定密碼。之後使用相同員工代號和密碼登入。既有帳號的密碼無法用開通連結覆寫。掃既有 QR 碼時，登入後會返回原物品頁。網站、AI 路由及清冊資料需有員工登入資格。照片及智慧查詢使用的清冊內容會送往 Gemini。

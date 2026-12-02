@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { compareAssetCodes, type Asset, type AssetFields, type AssetLog, type AssetPhotos, type PhotoSlot } from "./assets";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -8,9 +9,7 @@ export const isConfigured = Boolean(url && key && !url.includes("YOUR_PROJECT_RE
 
 export function connectSupabase() {
   if (!url || !key || !isConfigured) return null;
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  return createBrowserClient(url, key);
 }
 
 export async function readAssets(client: SupabaseClient) {

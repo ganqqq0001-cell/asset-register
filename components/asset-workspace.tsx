@@ -10,6 +10,7 @@ import { Capture } from "./capture";
 import { AssetChat } from "./asset-chat";
 import { Movements } from "./movements";
 import { FurnitureNeeds } from "./furniture-needs";
+import { signOut } from "@/app/login/actions";
 
 const tabs = [
   { id: "inventory", label: "財產清冊總覽", icon: LayoutGrid, description: "掌握設備數量、預估價值與目前使用狀態。" },
@@ -153,9 +154,12 @@ export function AssetWorkspace() {
       <div className="main">
         <header className="topbar">
           <div className="breadcrumb"><span>資產管理</span><ChevronRight size={14} /><strong>{current.label}</strong></div>
-          <span title={live ? "已連線至 Supabase Realtime" : undefined} className={`connection ${live ? "online" : ""}`}><i />
-            {client ? (live ? "即時同步" : "連線中／定期同步") : "示範模式"}
-          </span>
+          <div className="flex items-center gap-3">
+            <span title={live ? "已連線至 Supabase Realtime" : undefined} className={`connection ${live ? "online" : ""}`}><i />
+              {client ? (live ? "即時同步" : "連線中／定期同步") : "示範模式"}
+            </span>
+            <form action={signOut}><button className="btn outline" type="submit">登出</button></form>
+          </div>
         </header>
         <main className="content">
           <div className="page-heading">

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { apiFailure, connectGemini, geminiModel, getJson, HttpError } from "@/lib/gemini";
 import { summarize } from "@/lib/assets";
-import { connectSupabase, readAssets } from "@/lib/supabase";
+import { readAssets } from "@/lib/supabase";
+import { authenticatedEmployee } from "@/lib/employee-session";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -16,14 +17,14 @@ const chatSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const employee = await authenticatedEmployee();
+    if (!employee) throw new HttpError(401, "請先登入員工帳號。");
     const input = chatSchema.safeParse(await getJson(request, 135_000));
     if (!input.success) throw new HttpError(400, "請輸入 1 至 1,000 字的問題。");
-    const db = connectSupabase();
-    if (!db) throw new HttpError(503, "請先設定 Supabase，才能查詢實際財產。");
     const ai = connectGemini();
     if (!ai) throw new HttpError(503, "尚未設定 Gemini API Key。");
 
-    const assets = await readAssets(db).catch(() => {
+    const assets = await readAssets(employee.client).catch(() => {
       throw new HttpError(502, "暫時讀不到財產清冊，請確認 Supabase 設定後重試。");
     });
     const context = JSON.stringify({
