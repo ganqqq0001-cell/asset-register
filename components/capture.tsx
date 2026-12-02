@@ -33,12 +33,15 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
   const [dragging, setDragging] = useState<PhotoSlot>();
   const requestId = useRef<string | null>(null);
   const autoSpecs = useRef("");
+  const priceEdited = useRef(false);
   const filePicker = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
   const camera = useRef<Partial<Record<PhotoSlot, HTMLInputElement | null>>>({});
 
   function setField(key: keyof AssetDraft, value: string) {
     requestId.current = null;
+    if (key === "price") priceEdited.current = true;
     const identityChanged = key === "name" || key === "brand" || key === "model";
+    const clearAutoPrice = identityChanged && !priceEdited.current;
     const oldAutoSpecs = autoSpecs.current;
     if (identityChanged) {
       setLookup(undefined);
@@ -47,6 +50,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     setDraft((previous) => ({
       ...previous,
       specs: identityChanged && previous.specs === oldAutoSpecs ? "" : previous.specs,
+      price: clearAutoPrice ? "" : previous.price,
       [key]: value,
     }));
   }
@@ -92,6 +96,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       setSuccess("");
       setLookup(undefined);
       setAnalysisFailed(false);
+      if (!priceEdited.current) setDraft((previous) => ({ ...previous, price: "" }));
     }
   }
 
@@ -101,6 +106,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
     setLookup(undefined);
     setAnalysisFailed(false);
     setBusy("ai");
+    if (!priceEdited.current) setDraft((previous) => ({ ...previous, price: "" }));
     try {
       const data = await postJson<Analysis>("/api/analyze-image", {
         imageBase64: image.split(",")[1],
@@ -110,6 +116,11 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       const oldAutoSpecs = autoSpecs.current;
       const specs = data.lookup?.status === "found"
         ? [...new Set(data.lookup.specs.map(({ summary }) => summary))].join("\n") : "";
+      const prices = data.lookup?.status === "found" ? data.lookup.prices : [];
+      const quote = prices.find(({ condition }) => condition === "新品")
+        ?? prices.find(({ condition }) => condition === "未標示") ?? prices[0];
+      const unitPrice = quote ? Math.round(quote.amount / (quote.packCount ?? 1) * 100) / 100 : 0;
+      const fillPrice = !priceEdited.current && unitPrice > 0;
       autoSpecs.current = specs;
       setDraft((previous) => ({
         ...previous,
@@ -117,9 +128,11 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
         brand: data.brand,
         model: data.model,
         specs: !previous.specs.trim() || previous.specs === oldAutoSpecs ? specs : previous.specs,
+        price: fillPrice ? String(unitPrice) : previous.price,
       }));
       setLookup(data.lookup);
-      setSuccess("照片辨識完成。請核對設備資料，再自行填寫預估市價。");
+      setSuccess(fillPrice ? "照片辨識完成，已帶入預估市價。請核對資料後再儲存。"
+        : "照片辨識完成。請核對設備資料與預估市價後再儲存。");
     } catch (problem) {
       setAnalysisFailed(true);
       setError(errorMessage(problem, "圖片辨識失敗。"));
@@ -138,6 +151,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       await onSave(draft, requestId.current, { appearance: photos.appearance?.dataUrl, label: photos.label?.dataUrl, extra });
       setDraft(EMPTY_DRAFT);
       autoSpecs.current = "";
+      priceEdited.current = false;
       setPhotos({});
       setExtra([]);
       setSuccess("");
@@ -223,7 +237,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
       </div>
     </section>
     <section className="panel">
-      <div className="panel-heading"><div><h2>建檔資料</h2><p>查到的原廠規格會自動帶入。預估市價由你手填。</p></div></div>
+      <div className="panel-heading"><div><h2>建檔資料</h2><p>查到的原廠規格和單件參考價會自動帶入，可自行修改。</p></div></div>
       <form className="panel-body" onSubmit={submit}>
         <fieldset disabled={Boolean(busy)} className="form-grid">
           <label>財產編號<input className="field" value="儲存時自動配號" readOnly /></label>
@@ -231,7 +245,7 @@ export function Capture({ onSave }: { onSave: (draft: AssetDraft, id: string, ph
           {input("brand", "品牌", 80)}
           {input("model", "型號", 200)}
           <label>預估市價（NT$）<input className="field" type="number" name="price" min="0" max="9999999999.99" step="0.01"
-            value={draft.price} onChange={(event) => setField("price", event.target.value)} placeholder="自行填寫，可留空" /></label>
+            value={draft.price} onChange={(event) => setField("price", event.target.value)} placeholder="查到參考價時自動帶入" /></label>
           <label className="full">詳細規格<textarea className="field" name="specs" value={draft.specs} rows={3} maxLength={4000}
             onChange={(event) => setField("specs", event.target.value)} /></label>
           {input("location", "放置地點", 160)}
