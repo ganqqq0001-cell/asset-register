@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { employeeIdPattern } from "@/lib/employee-auth";
-import { createEmployee, EmployeeAdminError, resetEmployeePassword } from "@/lib/employee-admin";
+import { changeEmployeeAccess, createEmployee, EmployeeAdminError, resetEmployeePassword } from "@/lib/employee-admin";
 import { signEmployeeInvite } from "@/lib/employee-invite.mjs";
-import { authenticatedOwner } from "@/lib/employee-session";
+import { authenticatedOwner, employeeLifecycleEnabled } from "@/lib/employee-session";
 
 export type AccountAction = { message: string; ok: boolean; invite?: string };
 
@@ -59,5 +59,23 @@ export async function changeAccountPassword(_previous: AccountAction, form: Form
     return { ok: true, message: `已重設 ${employee} 的密碼。` };
   } catch (error) {
     return failure(error instanceof EmployeeAdminError ? error.message : "暫時無法重設密碼。");
+  }
+}
+
+export async function manageAccountAccess(_previous: AccountAction, form: FormData): Promise<AccountAction> {
+  if (!await authenticatedOwner()) return failure("只有網站擁有者可以變更員工帳號狀態。");
+  if (!await employeeLifecycleEnabled()) return failure("請先執行員工帳號權限更新 SQL。");
+  const id = form.get("id");
+  const action = form.get("operation");
+  if (typeof id !== "string" || (action !== "suspend" && action !== "enable" && action !== "delete")) {
+    return failure("請選擇有效的員工帳號和操作。");
+  }
+  try {
+    const employee = await changeEmployeeAccess(id, action, form.get("confirmation"));
+    const verb = { suspend: "停用", enable: "重新啟用", delete: "刪除" }[action];
+    revalidatePath("/admin");
+    return { ok: true, message: `已${verb} ${employee}。` };
+  } catch (error) {
+    return failure(error instanceof EmployeeAdminError ? error.message : "暫時無法變更員工帳號狀態。");
   }
 }

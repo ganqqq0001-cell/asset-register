@@ -42,6 +42,7 @@ export async function signIn(_previous: string, form: FormData): Promise<string>
   const { data, error } = login;
   if (error || employeeIdFromClaims(data.user ?? undefined) !== employee) {
     if (!error) await client.auth.signOut({ scope: "local" });
+    if (error?.code === "user_banned") return "這個員工帳號目前已停用，請聯絡網站擁有者。";
     return error?.status === 429 ? "登入嘗試過多，請稍後再試。" : "員工代號或密碼不正確。";
   }
   redirect(returnPath(form.get("next")));

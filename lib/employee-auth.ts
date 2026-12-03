@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 export const employeeIdPattern = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
@@ -23,6 +24,13 @@ export function createEmployeeServerClient(cookieStore: Parameters<typeof create
   return createServerClient(url, key, { cookies: cookieStore });
 }
 
+export async function employeeDataAccess(client: SupabaseClient, requireLifecycle = false) {
+  const { data, error } = await client.rpc("employee_session_active");
+  if (!error) return data === true;
+  // Older deployments can keep signing in while the lifecycle controls stay disabled.
+  return !requireLifecycle && error.code === "PGRST202";
+}
+
 export async function refreshEmployee(request: NextRequest) {
   let response = NextResponse.next({ request });
   const client = createEmployeeServerClient({
@@ -34,7 +42,7 @@ export async function refreshEmployee(request: NextRequest) {
     },
   });
   const claims = await client?.auth.getClaims();
-  if (employeeIdFromClaims(claims?.data?.claims)) {
+  if (client && employeeIdFromClaims(claims?.data?.claims) && await employeeDataAccess(client)) {
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }

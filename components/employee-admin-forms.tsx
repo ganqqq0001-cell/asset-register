@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addAccount, changeAccountPassword, type AccountAction } from "@/app/admin/actions";
+import { addAccount, changeAccountPassword, manageAccountAccess, type AccountAction } from "@/app/admin/actions";
 
 const initial: AccountAction = { ok: false, message: "" };
 
@@ -61,4 +61,35 @@ export function ResetPasswordForm({ id }: { id: string }) {
       <Feedback state={state} />
     </form>
   </details>;
+}
+
+export function AccountAccessForms({ id, employee, suspended }: { id: string; employee: string; suspended: boolean }) {
+  const [status, statusAction, statusPending] = useActionState(manageAccountAccess, initial);
+  const [deletion, deleteAction, deletePending] = useActionState(manageAccountAccess, initial);
+
+  return <div className="mt-2 space-y-2">
+    <form action={statusAction}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="operation" value={suspended ? "enable" : "suspend"} />
+      <button type="submit" className="btn outline" disabled={statusPending || deletePending}>
+        {statusPending ? "處理中…" : suspended ? "重新啟用帳號" : "停用帳號"}
+      </button>
+      <Feedback state={status} />
+    </form>
+    <details>
+      <summary className="cursor-pointer text-sm font-semibold text-red-800">刪除帳號</summary>
+      <p className="mt-1 text-sm">刪除後無法復原，員工代號會保留，財產和異動紀錄會保留。</p>
+      <form action={deleteAction} className="mt-2 max-w-sm space-y-2">
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="operation" value="delete" />
+        <label className="text-sm font-semibold">輸入 {employee} 確認
+          <input className="field mt-1" name="confirmation" required maxLength={32} autoComplete="off" />
+        </label>
+        <button className="btn outline text-red-800" type="submit" disabled={deletePending || statusPending}>
+          {deletePending ? "處理中…" : "永久刪除帳號"}
+        </button>
+        <Feedback state={deletion} />
+      </form>
+    </details>
+  </div>;
 }

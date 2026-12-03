@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { employeeIdFromClaims } from "./employee-auth";
 
 export const ownerEmployeeId = "T0001";
+type AdminUser = User & { banned_until?: string | null };
 
 export function employeeEmail(id: string) {
   return `${id.toLowerCase()}@employees.asset-register.invalid`;
@@ -58,7 +59,7 @@ async function adminRequest<T>(path = "", method = "GET", payload?: object): Pro
   }
 
   const result = await response.json().catch(() => null);
-  if (response.ok && result) return result;
+  if (response.ok && (result || response.status === 204)) return result;
   if (response.status === 401 || response.status === 403) {
     throw new EmployeeAdminError(`Supabase 拒絕員工管理金鑰（${response.status}）。請確認金鑰有效，且與清冊使用同一個 Supabase 專案。`);
   }
@@ -78,27 +79,47 @@ export async function createEmployee(employee: string, password: string) {
 
 export const employeesPerPage = 50;
 export async function listEmployees(page: number) {
-  const { users } = await adminRequest<{ users: User[] }>(`?page=${page}&per_page=${employeesPerPage}`);
+  const { users } = await adminRequest<{ users: AdminUser[] }>(`?page=${page}&per_page=${employeesPerPage}`);
   return {
     nextPage: users.length === employeesPerPage,
     rows: users.flatMap((user) => {
       const employee = employeeIdFromClaims(user);
       if (!employee || user.email?.toLowerCase() !== employeeEmail(employee)) return [];
-      return [{ id: user.id, employee, owner: isOwner(user), lastSignIn: user.last_sign_in_at }];
+      const suspended = Boolean(user.banned_until && Date.parse(user.banned_until) > Date.now());
+      return [{ id: user.id, employee, owner: isOwner(user), lastSignIn: user.last_sign_in_at, suspended }];
     }),
   };
 }
 
-export async function resetEmployeePassword(id: string, password: string) {
+async function findEmployee(id: string) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
     throw new EmployeeAdminError("請選擇有效的員工帳號。");
   }
-  const result = await adminRequest<User | { user: User }>(`/${id}`);
+  const result = await adminRequest<AdminUser | { user: AdminUser }>(`/${id}`);
   const user = "user" in result ? result.user : result;
   const employee = employeeIdFromClaims(user);
   if (!employee || user.email?.toLowerCase() !== employeeEmail(employee)) {
     throw new EmployeeAdminError("找不到可管理的員工帳號。");
   }
+  return employee;
+}
+
+export async function resetEmployeePassword(id: string, password: string) {
+  const employee = await findEmployee(id);
   await adminRequest(`/${id}`, "PUT", { password });
+  return employee;
+}
+
+export async function changeEmployeeAccess(id: string, action: "suspend" | "enable" | "delete", confirmation: FormDataEntryValue | null) {
+  const employee = await findEmployee(id);
+  if (employee === ownerEmployeeId) throw new EmployeeAdminError("網站擁有者的帳號受到保護。");
+  if (action === "delete") {
+    if (typeof confirmation !== "string" || confirmation.trim().toUpperCase() !== employee) {
+      throw new EmployeeAdminError("請輸入該員工代號以確認刪除。");
+    }
+    await adminRequest(`/${id}`, "DELETE", { should_soft_delete: false });
+  } else {
+    await adminRequest(`/${id}`, "PUT", { ban_duration: action === "suspend" ? "876000h" : "none" });
+  }
   return employee;
 }
