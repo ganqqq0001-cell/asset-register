@@ -12,10 +12,13 @@ const sample = [
 ] as const;
 
 export const DEMO_ASSETS: Asset[] = sample.map(
-  ([asset_code, name, brand, model, specs, price, location, status, custodian], index) => ({
-    id: asset_code, asset_code, name, brand, model, specs, price, location, status, custodian,
-    created_at: new Date(Date.UTC(2026, 10, 27 - index, 4)).toISOString(),
-  }),
+  ([asset_code, name, brand, model, specs, price, location, status, custodian], index) => {
+    const date = new Date(Date.UTC(2026, 10, 27 - index, 4)).toISOString();
+    return {
+      id: asset_code, asset_code, name, brand, model, specs, price, location, status, custodian,
+      created_at: date, status_started_at: date,
+    };
+  },
 );
 
 export const DEMO_LOGS: AssetLog[] = DEMO_ASSETS.slice(0, 3).map((asset, index) => ({

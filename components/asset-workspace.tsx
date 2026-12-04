@@ -103,7 +103,8 @@ export function AssetWorkspace({ showOwnerTools }: { showOwnerTools: boolean }) 
     } else {
       const now = new Date();
       assetCode = nextDemoAssetCode(assets, now);
-      const entry = { ...asset, id, asset_code: assetCode, created_at: now.toISOString() };
+      const createdAt = now.toISOString();
+      const entry = { ...asset, id, asset_code: assetCode, created_at: createdAt, status_started_at: createdAt };
       const log: AssetLog = { id, asset_code: assetCode, action_type: "新增", user_name, note: "", created_at: entry.created_at };
       setAssets((previous) => [...previous, entry].sort(compareAssetCodes));
       setLogs((previous) => [log, ...previous]);
@@ -122,12 +123,15 @@ export function AssetWorkspace({ showOwnerTools }: { showOwnerTools: boolean }) 
       if (error) throw new Error("異動登記失敗，請確認連線後再試。");
       await refresh();
     } else {
+      const nextStatus = ACTION_STATUS[movement.action_type];
+      const changedAt = new Date().toISOString();
       setAssets((previous) => previous.map((asset) => asset.asset_code !== movement.asset_code ? asset : {
-        ...asset, status: ACTION_STATUS[movement.action_type],
+        ...asset, status: nextStatus,
+        status_started_at: asset.status === nextStatus ? asset.status_started_at : changedAt,
         custodian: movement.action_type === "領用" ? movement.user_name
           : movement.action_type === "歸還" ? "" : asset.custodian,
       }));
-      setLogs((previous) => [{ ...movement, created_at: new Date().toISOString() }, ...previous]);
+      setLogs((previous) => [{ ...movement, created_at: changedAt }, ...previous]);
     }
   }
 

@@ -20,6 +20,7 @@ export type Asset = {
   price: number | null;
   location: string;
   status: Status;
+  status_started_at?: string | null;
   custodian: string;
   created_at: string;
 };
@@ -96,6 +97,27 @@ const dateTime = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+
+const taipeiDate = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei", year: "numeric", month: "numeric", day: "numeric",
+});
+
+function taipeiDay(date: Date) {
+  const parts = taipeiDate.formatToParts(date);
+  const year = Number(parts.find(({ type }) => type === "year")?.value);
+  const month = Number(parts.find(({ type }) => type === "month")?.value);
+  const day = Number(parts.find(({ type }) => type === "day")?.value);
+  return { label: `${year}年${month}月${day}日`, number: Date.UTC(year, month - 1, day) / 86_400_000 };
+}
+
+export function assetStatusPeriod(start: string | null | undefined, now = new Date()) {
+  if (!start) return null;
+  const date = new Date(start);
+  if (!Number.isFinite(date.getTime())) return null;
+  const started = taipeiDay(date);
+  const days = Math.max(0, taipeiDay(now).number - started.number);
+  return { date: started.label, duration: days === 0 ? "今天開始" : `已持續 ${days} 天` };
+}
 
 export const money = (price: number | null) => price === null ? "未估價" : `NT$ ${currency.format(price)}`;
 export const timestamp = (date: string) => dateTime.format(new Date(date));

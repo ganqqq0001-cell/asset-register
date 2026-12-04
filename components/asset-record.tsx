@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Pencil, Printer, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { cleanAssetFields, money, STATUSES, timestamp, type Asset, type AssetFieldDraft } from "@/lib/assets";
+import { assetStatusPeriod, cleanAssetFields, money, STATUSES, timestamp, type Asset, type AssetFieldDraft } from "@/lib/assets";
 import { errorMessage } from "@/lib/browser";
 import { AssetPhoto } from "./asset-photo";
 import { connectSupabase, isAssetId, readAsset, updateAsset } from "@/lib/supabase";
@@ -30,6 +30,7 @@ export function AssetRecord({ id, label = false }: { id: string; label?: boolean
   const generation = useRef(0);
   const path = `/assets/${encodeURIComponent(id)}`;
   const valid = isAssetId(id);
+  const period = assetStatusPeriod(asset?.status_started_at);
 
   const refresh = useCallback(async () => {
     if (!client || !valid) return;
@@ -146,6 +147,10 @@ export function AssetRecord({ id, label = false }: { id: string; label?: boolean
         </form> : <dl className="panel-body record-fields">
           {textFields.map(({ key, label: fieldLabel }) => <div key={key}><dt>{fieldLabel}</dt><dd>{asset[key] || "未填寫"}</dd></div>)}
           <div><dt>目前狀態</dt><dd>{asset.status}</dd></div>
+          <div><dt>狀態開始日期</dt><dd>{period ? <>
+            <time dateTime={asset.status_started_at ?? undefined}>{period.date}</time>
+            <span className="ml-2 text-sm">{period.duration}</span>
+          </> : "尚無紀錄"}</dd></div>
           <div><dt>預估市價</dt><dd>{money(asset.price)}</dd></div>
           <div><dt>建檔時間</dt><dd>{timestamp(asset.created_at)}</dd></div>
           <div className="full"><dt>詳細規格</dt><dd>{asset.specs || "未填寫"}</dd></div>
