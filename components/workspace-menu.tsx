@@ -4,9 +4,9 @@ import { signOut } from "@/app/login/actions";
 import { workspaceSections, type WorkspaceSection } from "@/lib/workspace-sections";
 
 const categories = [
-  { title: "財產清冊", path: "/inventory", description: "設備清冊、建檔與異動", icon: Box, color: "asset" },
   { ...workspaceSections.media, description: "監測總覽、主題設定與消息詳情", icon: Newspaper, color: "media" },
   { ...workspaceSections.market, description: "研究案、建案比較與交易明細", icon: ChartColumn, color: "market" },
+  { title: "財產清冊", path: "/inventory", description: "設備清冊、建檔與異動", icon: Box, color: "asset" },
 ] as const;
 
 export function WorkspaceMenu({ module, selected }: { module?: WorkspaceSection; selected?: string }) {
