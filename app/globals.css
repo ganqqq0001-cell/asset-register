@@ -273,3 +273,37 @@ textarea.field { resize: vertical; }
 .viewer-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 6px; border: 1px solid #81978a; border-radius: 8px; color: #fff; }
 .viewer-button:focus-visible { outline-color: #b6ebce; }
 .viewer-zoom { min-width: 110px; padding-inline: 10px; font-weight: 700; }
+
+.portal-topbar { padding-inline: max(20px, calc((100vw - 1120px) / 2)); }
+.portal-topbar .brand { padding: 0; }
+.portal-main { max-width: 1168px; margin-inline: auto; padding: 40px 24px 64px; }
+.portal-heading { margin-bottom: 24px; }
+.portal-heading h1 { font-size: clamp(28px, 5vw, 40px); }
+.portal-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.portal-card {
+  display: grid; position: relative; align-content: start; gap: 8px;
+  min-height: 168px; padding: 20px 42px 20px 20px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+}
+.portal-card:hover, .portal-sections a:hover { background: #f7faf8; border-color: #91b5a2; }
+.portal-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 9px; background: #e6f4eb; color: #236d50; }
+.portal-media .portal-icon { background: #eef1fa; color: #40558b; }
+.portal-market .portal-icon { background: #fcf0e0; color: #7b501f; }
+.portal-card-title { font-size: 20px; font-weight: 800; }
+.portal-card-description { color: var(--muted); }
+.portal-arrow { position: absolute; top: 28px; right: 16px; color: var(--muted); }
+.portal-sections { display: grid; gap: 0; max-width: 760px; overflow: hidden; }
+.portal-sections a {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  min-height: 58px; padding: 12px 18px; font-size: 16px; font-weight: 700;
+}
+.portal-sections a + a { border-top: 1px solid var(--line); }
+.portal-sections a:focus-visible { outline-offset: -4px; }
+
+@media (max-width: 700px) {
+  .portal-main { padding: 24px 16px 48px; }
+  .portal-cards { grid-template-columns: 1fr; gap: 10px; }
+  .portal-card { min-height: 97px; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 13px; padding-block: 15px; }
+  .portal-icon { grid-row: span 2; }
+  .portal-arrow { top: 50%; transform: translateY(-50%); }
+}

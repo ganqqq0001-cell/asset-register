@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Armchair, ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Shield, Sparkles, Timer } from "lucide-react";
+import { ArrowLeft, Armchair, ArrowLeftRight, Box, Camera, ChevronRight, CircleDollarSign, LayoutGrid, Monitor, Plus, RefreshCw, Shield, Sparkles, Timer } from "lucide-react";
 import { ACTION_STATUS, cleanDraft, compareAssetCodes, money, summarize, type Asset, type AssetDraft, type AssetLog, type AssetPhotos, type Movement } from "@/lib/assets";
 import { DEMO_ASSETS, DEMO_LOGS, nextDemoAssetCode } from "@/lib/demo";
 import { connectSupabase, isConfigured, readAssets, readLogs } from "@/lib/supabase";
@@ -147,6 +147,7 @@ export function AssetWorkspace({ showOwnerTools }: { showOwnerTools: boolean }) 
       <aside className="sidebar">
         <div className="brand"><span className="brand-icon"><Box size={24} /></span><span>智慧財產清冊</span></div>
         <nav aria-label="功能分頁" className="nav-items">
+          <Link href="/" className="nav-item"><ArrowLeft size={18} aria-hidden="true" /><span>工作台首頁</span></Link>
           {tabs.map(({ id, label, icon: Icon }) => (
             <button key={id} aria-current={active === id ? "page" : undefined}
               className={`nav-item ${active === id ? "nav-active" : ""}`}

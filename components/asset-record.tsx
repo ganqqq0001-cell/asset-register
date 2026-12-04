@@ -97,7 +97,7 @@ export function AssetRecord({ id, label = false }: { id: string; label?: boolean
   }
 
   return <main className={`record-page ${label ? "record-label-page" : ""}`}>
-    <Link href={label && asset ? path : "/"} className="record-back no-print"><ArrowLeft size={17} />{label && asset ? "返回財產資料" : "返回財產清冊"}</Link>
+    <Link href={label && asset ? path : "/inventory"} className="record-back no-print"><ArrowLeft size={17} />{label && asset ? "返回財產資料" : "返回財產清冊"}</Link>
     {!client || !valid || asset === null ? <section className="panel panel-body">
       <h1>{!client ? "尚未連接財產資料庫" : "找不到這件財產"}</h1>
       <p>請確認掃描的是這件物品的最新標籤。</p>

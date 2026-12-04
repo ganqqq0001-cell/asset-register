@@ -24,7 +24,7 @@ export default async function AdminPage({ searchParams }: {
   ]);
 
   return <main className="record-page space-y-4">
-    <Link className="record-back" href="/">返回財產清冊</Link>
+    <Link className="record-back" href="/inventory">返回財產清冊</Link>
     <div className="page-heading"><div><h1>帳號管理</h1><p>網站擁有者可在這裡建立員工帳號、產生開通連結或重設密碼。</p></div></div>
     <section className="panel" aria-labelledby="add-account">
       <div className="panel-heading"><h2 id="add-account">新增員工帳號</h2></div>

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { isWorkspacePath } from "./workspace-sections";
 
 export const employeeIdPattern = /^[A-Z0-9][A-Z0-9_-]{0,31}$/;
 
@@ -13,7 +14,7 @@ export function employeeIdFromClaims(claims?: { is_anonymous?: boolean; app_meta
 }
 
 export function returnPath(path: unknown) {
-  if (path === "/admin") return path;
+  if (typeof path === "string" && (path === "/admin" || isWorkspacePath(path))) return path;
   return typeof path === "string" && /^\/assets\/[0-9a-f-]{36}(?:\/label)?$/i.test(path) ? path : "/";
 }
 
