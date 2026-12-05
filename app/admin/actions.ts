@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { employeeIdPattern } from "@/lib/employee-auth";
 import { changeEmployeeAccess, createEmployee, EmployeeAdminError, resetEmployeePassword } from "@/lib/employee-admin";
-import { signEmployeeInvite } from "@/lib/employee-invite.mjs";
+import { createEmployeeInviteUrl } from "@/lib/employee-invite.mjs";
 import { authenticatedOwner, employeeLifecycleEnabled } from "@/lib/employee-session";
 
 export type AccountAction = { message: string; ok: boolean; invite?: string };
@@ -27,11 +27,9 @@ export async function addAccount(_previous: AccountAction, form: FormData): Prom
   if (mode === "invite") {
     const secret = process.env.EMPLOYEE_INVITE_SECRET?.trim();
     if (!secret || secret.length < 32) return failure("員工開通金鑰尚未設定。");
-    const expires = Math.floor(Date.now() / 1000) + 48 * 60 * 60;
-    const url = new URL("/login", "https://asset-register-virid.vercel.app");
-    url.searchParams.set("employee", employee);
-    url.searchParams.set("invite", `${expires}.${signEmployeeInvite(employee, expires, secret)}`);
-    return { ok: true, message: `已產生 ${employee} 的開通連結，有效 48 小時。`, invite: url.toString() };
+    const invite = createEmployeeInviteUrl(employee, secret);
+    if (!invite) return failure("網站網址設定無效。請確認 NEXT_PUBLIC_SITE_URL 是完整的 HTTP 或 HTTPS 網址。");
+    return { ok: true, message: `已產生 ${employee} 的開通連結，有效 48 小時。`, invite };
   }
 
   if (mode !== "password") return failure("請選擇開通方式。");

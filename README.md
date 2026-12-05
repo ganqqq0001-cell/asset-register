@@ -14,6 +14,7 @@
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase 專案 URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase Publishable 或 legacy anon key |
+| `NEXT_PUBLIC_SITE_URL` | QR 標籤與員工開通連結採用的網站網址。測試站請填自己的網址，例如 `http://127.0.0.1:3000`。未設定時使用原正式站網址。 |
 | `GEMINI_API_KEY` | 伺服器端 Gemini 金鑰 |
 | `GEMINI_MODEL` | 可省略，預設為 `gemini-3.5-flash-lite` |
 | `SUPABASE_SECRET_KEY` | 伺服器端 Supabase Secret key，用來開通帳號。也可使用既有的 service_role 金鑰。 |
@@ -108,6 +109,8 @@ asset-register/
 ```bash
 node --env-file=.env.local scripts/employee-invite.mjs T0001
 ```
+
+管理頁與上述指令預設都使用 `NEXT_PUBLIC_SITE_URL`。指令也可在員工代號後加上網址，僅覆寫該次產生的連結。
 
 任何能開啟登入頁的人都可使用未被占用的員工代號和至少 8 個字元的密碼建立一般帳號。既有代號維持原密碼。T0001 為網站擁有者的保留代號，首次建立時須使用專用開通連結。掃既有 QR 碼時，登入後會返回原物品頁。網站、AI 路由及清冊資料需有員工登入資格。照片及智慧查詢使用的清冊內容會送往 Gemini。
 
